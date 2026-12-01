@@ -1,6 +1,28 @@
-const APP_STORAGE_KEY = "chat-scenarios-app-v1";
+const PAGE_QUERY = new URLSearchParams(window.location.search);
+const SECTION_ID = PAGE_QUERY.get("section") === "incoming-calls" ? "incoming-calls" : "chats";
+const SECTION_CONFIG =
+  SECTION_ID === "incoming-calls"
+    ? {
+        id: "incoming-calls",
+        storageKey: "incoming-call-scenarios-app-v1",
+        documentTitle: "Сценарии входящих звонков",
+        listTitle: "Сценарии входящих звонков",
+        listAriaLabel: "Сценарии входящих звонков",
+        boardAriaLabel: "Доска сценария входящих звонков",
+        createName: "Сценарий входящих звонков",
+      }
+    : {
+        id: "chats",
+        storageKey: "chat-scenarios-app-v1",
+        documentTitle: "Сценарии обработки чатов",
+        listTitle: "Сценарии распределения чатов",
+        listAriaLabel: "Сценарии распределения чатов",
+        boardAriaLabel: "Доска сценария обработки чатов",
+        createName: "Сценарий обработки чатов",
+      };
+const APP_STORAGE_KEY = SECTION_CONFIG.storageKey;
 const LEGACY_STORAGE_KEY = "chat-scenario-board-d3-v1";
-const ICON_ASSET_VERSION = "2026-05-12-4";
+const ICON_ASSET_VERSION = "2026-08-26-3";
 const NODE_W = 300;
 const NODE_H = 60;
 const NODE_HOVER_H = 62;
@@ -48,6 +70,24 @@ const GROUP_TRANSFER_EMPLOYEES_BY_GROUP = {
 };
 const GROUP_TRANSFER_GROUPS = Object.keys(GROUP_TRANSFER_EMPLOYEES_BY_GROUP).filter((groupName) => groupName !== "Новая группа");
 const TRANSFER_EMPLOYEES = ["Мирошников Роман", "Лемаева Юлия", "Васнецов Николай", "Смирнова Алина", "Кузнецова Мария", "Фомин Артем"];
+const CALL_DEPARTMENTS = loadDepartmentDirectory([
+  {
+    name: "Отдел продаж",
+    employees: [
+      { name: "Лемаева Юлия", number: "+7 (099) 334-34-33", order: "Одновременно" },
+      { name: "Лемаева Юлия", number: "0225898", order: "Одновременно" },
+      { name: "Васнецов Николай", number: "0409417", order: "Одновременно" },
+      { name: "Крыжовников Дмитрий", number: "038223", order: "По очереди" },
+      { name: "Еваницкая Ольга", number: "0225898", order: "По очереди" },
+      { name: "Еваницкая Ольга", number: "0409417", order: "По очереди" },
+    ],
+  },
+  { name: "Служба поддержки", employees: [{ name: "Короткова Яна", number: "0210045", order: "Одновременно" }, { name: "Николаенко Петр", number: "0315012", order: "По очереди" }] },
+  { name: "Отдел внедрения", employees: [{ name: "Васнецов Николай", number: "0409417", order: "Одновременно" }, { name: "Крыжовников Дмитрий", number: "038223", order: "По очереди" }] },
+  { name: "Контроль качества", employees: [{ name: "Еваницкая Ольга", number: "0225898", order: "Одновременно" }] },
+  { name: "Дежурная группа", employees: [{ name: "Николаенко Петр", number: "0315012", order: "По очереди" }] },
+  { name: "VIP-линия", employees: [{ name: "Короткова Яна", number: "+7 (099) 111-22-33", order: "Одновременно" }] },
+]);
 const SIMPLE_TRANSFER_CONFIG = {
   "employee-transfer": {
     title: "На сотрудника",
@@ -246,9 +286,78 @@ const designSystemIconFiles = {
   "source-max-20": "./assets/icons/source-max_20.svg",
   "source-telegram-20": "./assets/icons/source-telegram_20.svg",
   "source-whatsapp-20": "./assets/icons/source-whatsapp_20.svg",
+  "call-start-20": "./assets/icons/call-start_20.svg",
+  "call-transfer-department-20": "./assets/icons/call-transfer-department_20.svg",
+  "call-transfer-employee-20": "./assets/icons/call-transfer-employee_20.svg",
+  "call-transfer-extension-20": "./assets/icons/call-transfer-extension_20.svg",
+  "call-transfer-crm-20": "./assets/icons/call-transfer-crm_20.svg",
+  "call-transfer-last-manager-20": "./assets/icons/call-transfer-last-manager_20.svg",
+  "call-transfer-personal-manager-20": "./assets/icons/call-transfer-personal-manager_20.svg",
+  "call-transfer-pbx-20": "./assets/icons/call-transfer-pbx_20.svg",
+  "call-voicemail-20": "./assets/icons/call-voicemail_20.svg",
+  "call-code-auth-20": "./assets/icons/call-code-auth_20.svg",
+  "call-info-message-20": "./assets/icons/call-info-message_20.svg",
+  "call-connect-operation-20": "./assets/icons/call-connect-operation_20.svg",
+  "call-menu-20": "./assets/icons/call-menu_20.svg",
+  "call-schedule-20": "./assets/icons/call-schedule_20.svg",
+  "call-number-list-20": "./assets/icons/call-number-list_20.svg",
+  "call-segment-20": "./assets/icons/call-segment_20.svg",
+  "call-region-20": "./assets/icons/call-region_20.svg",
+  "call-page-20": "./assets/icons/call-page_20.svg",
+  "call-contact-number-20": "./assets/icons/call-contact-number_20.svg",
+  "call-crm-data-20": "./assets/icons/call-crm-data_20.svg",
+  "call-external-data-20": "./assets/icons/call-external-data_20.svg",
+  "call-mixed-distribution-20": "./assets/icons/call-mixed-distribution_20.svg",
+  "call-music-32": "./assets/icons/call-music_32.svg",
+  "call-play-20": "./assets/icons/call-play_20.svg",
   filter_20: "./assets/icons/filter_20.svg",
 };
 const designSystemIcons = {};
+
+const INCOMING_CALL_OPERATION_SECTIONS = [
+  {
+    title: "Переадресация",
+    tone: "purple",
+    color: "var(--cmgui-color-special-2)",
+    operations: [
+      { kind: "callTransferDepartment", title: "Переадресация на отдел", description: "Направляет вызов в выбранный отдел", icon: "call-transfer-department-20" },
+      { kind: "callTransferEmployee", title: "Переадресация на сотрудника", description: "Направляет вызов выбранному сотруднику", icon: "call-transfer-employee-20" },
+      { kind: "callTransferExtension", title: "Переадресация на внутренний номер", description: "Направляет вызов по указанному внутреннему номеру (сотруднику или отделу)", icon: "call-transfer-extension-20" },
+      { kind: "callTransferCrm", title: "Переадресация на менеджера из CRM", description: "Направляет вызов персональному менеджеру клиента из CRM-системы", icon: "call-transfer-crm-20" },
+      { kind: "callTransferLastManager", title: "Переадресация на последнего менеджера", description: "Направляет вызов сотруднику, с которым клиент общался последним", icon: "call-transfer-last-manager-20" },
+      { kind: "callTransferPersonalManager", title: "Переадресация на персонального менеджера", description: "Направляет вызов персональному менеджеру клиента, указанному в разделе Контакты", icon: "call-transfer-personal-manager-20" },
+      { kind: "callTransferPbx", title: "Переадресация на внешнюю АТС", description: "Направляет вызов на внешнюю IP-АТС или другой личный кабинет UIS", icon: "call-transfer-pbx-20" },
+    ],
+  },
+  {
+    title: "Инструменты",
+    tone: "pink",
+    color: "var(--cmgui-color-special-15)",
+    operations: [
+      { kind: "callVoicemail", title: "Голосовая почта", description: "Позволяет клиенту оставить голосовое сообщение и отправляет уведомление о нем", icon: "call-voicemail-20" },
+      { kind: "callCodeAuth", title: "Авторизация по коду", description: "Проверяет код доступа и направляет вызов в зависимости от результата проверки", icon: "call-code-auth-20" },
+      { kind: "callInfoMessage", title: "Информационное сообщение", description: "Проигрывает заданный текст или мелодию перед дальнейшей обработкой вызова", icon: "call-info-message-20" },
+      { kind: "callConnectOperation", operationType: "connect-operation", title: "Связать с операцией", description: "Переводит вызов в указанную точку текущего сценария", icon: "call-connect-operation-20" },
+    ],
+  },
+  {
+    title: "Распределение",
+    tone: "blue",
+    color: "var(--cmgui-color-special-13)",
+    operations: [
+      { kind: "callMenu", title: "Голосовое меню", description: "Позволяет выбрать действие по нажатию клавиши или ввести внутренний номер", icon: "call-menu-20" },
+      { kind: "callSchedule", title: "Распределение по графикам работы", description: "Направляет вызов в зависимости от активного графика работы", icon: "call-schedule-20" },
+      { kind: "callNumberList", title: "Распределение по спискам номеров", description: "Направляет вызов в зависимости от попадания номера клиента в список номеров", icon: "call-number-list-20" },
+      { kind: "callSegment", title: "Распределение по сегментам", description: "Направляет вызов в зависимости от сегмента, в который попал клиент", icon: "call-segment-20" },
+      { kind: "callRegion", title: "Распределение по регионам", description: "Направляет вызов в зависимости от региона, откуда звонит клиент", icon: "call-region-20" },
+      { kind: "callPage", title: "Распределение по странице обращения", description: "Направляет вызов в зависимости от страницы сайта, на которой был клиент в момент звонка", icon: "call-page-20" },
+      { kind: "callContactNumber", title: "Распределение по номеру обращения", description: "Различает первичные и повторные звонки и направляет вызов по этому признаку", icon: "call-contact-number-20" },
+      { kind: "callCrmData", title: "Распределение по данным из CRM", description: "Направляет вызов по данным, полученным из CRM-системы", icon: "call-crm-data-20" },
+      { kind: "callExternalData", title: "Распределение по данным из внешней системы", description: "Направляет вызов на основе данных, полученных из внешней системы по API", icon: "call-external-data-20" },
+      { kind: "callMixedDistribution", title: "Смешанное распределение", description: "Распределяет вызовы между сотрудниками и отделами, равномерно или по очереди", icon: "call-mixed-distribution-20" },
+    ],
+  },
+];
 
 const catalog = {
   start: { title: "Входящее сообщение", subtitle: "Каналы: Email, Telegram", color: "var(--cmgui-color-special-1)", icon: "start" },
@@ -263,6 +372,13 @@ const catalog = {
   empty: { title: "Добавить операцию", subtitle: "", color: "var(--cmgui-color-bg-main-gray-dark)", icon: "attention", muted: true },
   finish: { title: "Закрытие чата", subtitle: "", color: "var(--cmgui-color-special-15)", icon: "finish" },
 };
+
+INCOMING_CALL_OPERATION_SECTIONS.forEach((section) => {
+  section.operations.forEach((operation) => {
+    if (operation.operationType === "connect-operation") return;
+    catalog[operation.kind] = { title: operation.title, subtitle: "", color: section.color, icon: operation.icon };
+  });
+});
 
 const starter = {
   nodes: [
@@ -283,6 +399,10 @@ const starter = {
 };
 
 let appState = loadAppState();
+const linkedScenarioId = PAGE_QUERY.get("scenario");
+if (linkedScenarioId && appState.scenarios.some(scenario => scenario.id === linkedScenarioId)) {
+  appState.currentScenarioId = linkedScenarioId;
+}
 let state = getCurrentScenario()?.board || createInitialBoard(["Email", "Telegram"]);
 let selectedId = null;
 let hoveredId = null;
@@ -310,6 +430,9 @@ let titleEditingNodeId = null;
 let settingsNodeId = null;
 let settingsDrafts = {};
 let settingsErrors = {};
+let isDepartmentPickerOpen = false;
+let departmentPickerSelectedName = "";
+let departmentPickerSearchQuery = "";
 let closedInvalidSettingsNodeIds = new Set();
 let autosavedSettingsNodeIds = new Set();
 let pendingSettingsNodeIds = new Set();
@@ -318,7 +441,6 @@ let bulkSelectedNodeIds = new Set();
 let bulkSelectedEdgeIds = new Set();
 let selectionDrag = null;
 let suppressNextBoardClick = false;
-let isSettingsCloseConfirmOpen = false;
 let isScenarioTitleEditing = false;
 let scenarioTitleBeforeEdit = "";
 let isSettingsTitleEditing = false;
@@ -341,7 +463,7 @@ let history = [];
 let future = [];
 let persistTimer = null;
 let hasUnsavedScenarioChanges = false;
-let settingsCloseConfirmAction = null;
+let savedScenario = clone(getCurrentScenario() || null);
 let tooltipTimer = null;
 let tooltipAnchor = null;
 const edgeSignalAnimationCache = new Map();
@@ -392,8 +514,10 @@ boardShell?.addEventListener("wheel", preventBoardBrowserNavigation, { passive: 
 setupIcons();
 setupTooltips();
 renderMenu();
+applySectionConfig();
 wireControls();
 window.addEventListener("beforeunload", handleBeforeUnload);
+window.unsavedChanges.guardNavigation(hasUnsavedPageChanges, discardScenarioChanges);
 if (ENABLE_ACTIVE_SCHEDULE_SIGNAL_PULSES) {
   document.addEventListener("visibilitychange", syncEdgeSignalAnimationPlayback);
 }
@@ -407,6 +531,46 @@ loadDesignSystemIcons().then(() => {
   renderAppShell();
   render();
 });
+
+function incomingCallOperationsMarkup() {
+  return INCOMING_CALL_OPERATION_SECTIONS.map(
+    (section) => `
+      <section class="operation-section">
+        <h3>${escapeHtml(section.title)}</h3>
+        <div class="operation-card-grid">
+          ${section.operations
+            .map(
+              (operation) => `
+                <button class="operation-card" type="button" data-kind="${operation.kind}"${operation.operationType ? ` data-operation="${operation.operationType}"` : ""}>
+                  <span class="operation-card-icon is-${section.tone}"><span data-icon="${operation.icon}"></span></span>
+                  <span class="operation-card-content">
+                    <span class="operation-card-title">${escapeHtml(operation.title)}</span>
+                    <span class="operation-card-description">${escapeHtml(operation.description)}</span>
+                  </span>
+                </button>`,
+            )
+            .join("")}
+        </div>
+      </section>`,
+  ).join("");
+}
+
+function applySectionConfig() {
+  document.title = SECTION_CONFIG.documentTitle;
+  document.body.classList.toggle("is-incoming-calls", SECTION_CONFIG.id === "incoming-calls");
+  document.querySelector(".scenario-list-header h1").textContent = SECTION_CONFIG.listTitle;
+  document.querySelector("#scenarioListView").setAttribute("aria-label", SECTION_CONFIG.listAriaLabel);
+  document.querySelector("#scenarioListTable").setAttribute("aria-label", SECTION_CONFIG.listAriaLabel);
+  document.querySelector("#scenarioSvg").setAttribute("aria-label", SECTION_CONFIG.boardAriaLabel);
+  if (SECTION_CONFIG.id === "incoming-calls") {
+    document.querySelector(".scenario-create-channel-select")?.setAttribute("hidden", "");
+    document.querySelector("#scenarioCreateFinishToggle")?.setAttribute("hidden", "");
+    document.querySelector("#scenarioCreateFinishSettings")?.setAttribute("hidden", "");
+    const operationModalBody = document.querySelector("#operationModal .operation-modal-body");
+    if (operationModalBody) operationModalBody.innerHTML = incomingCallOperationsMarkup();
+    setupIcons();
+  }
+}
 
 function node(id, kind, x, y) {
   return { id, kind, x, y, ...catalog[kind] };
@@ -426,7 +590,8 @@ async function loadDesignSystemIcons() {
     Object.entries(designSystemIconFiles).map(async ([name, path]) => {
       const response = await fetch(`${path}?v=${ICON_ASSET_VERSION}`, { cache: "no-store" });
       if (!response.ok) throw new Error(`Icon ${name} failed: ${response.status}`);
-      const source = await response.text();
+      const rawSource = await response.text();
+      const source = name === "call-play-20" ? rawSource.replace(/fill="white"/g, 'fill="currentColor"') : rawSource;
       designSystemIcons[name] = source
         .replace(/<svg\b/, '<svg aria-hidden="true" class="ds-icon"')
         .replace(/\swidth="[^"]+"/, "")
@@ -452,6 +617,9 @@ function renderMenu() {
     .map((item, index) => {
       const buttonClasses = "cmgui-button cmgui-button-size-extrasmall cmgui-button-secondary cmgui-button-ghost cmgui-button-round icon-button is-compact is-subtle";
       const icon = `<span class="cmgui-icon">${iconSvg(item, 20)}</span>`;
+      if (item === "menu-settings-20") {
+        return `<button class="${buttonClasses} is-active" title="Настройки" aria-label="Настройки" data-prototypes-toggle aria-expanded="false">${icon}</button>`;
+      }
       if (item === "menu-dashboard-20") {
         return `<a class="${buttonClasses}" href="./dashboards/" title="Дашборды" aria-label="Дашборды">${icon}</a>`;
       }
@@ -479,8 +647,8 @@ function wireControls() {
         closeScenarioCreateDropdowns();
       }
       if (titleEditingNodeId && !event.target.closest("#nodeTitleEditor")) commitNodeTitleEdit();
-      if (!document.body.classList.contains("is-node-settings-open") || isSettingsCloseConfirmOpen) return;
-      if (event.target.closest("#nodeSettingsSidebar") || event.target.closest("#nodeSettingsCloseConfirm")) return;
+      if (!document.body.classList.contains("is-node-settings-open") || window.unsavedChanges.isOpen()) return;
+      if (event.target.closest("#nodeSettingsSidebar") || event.target.closest("#departmentPickerModal")) return;
       requestNodeSettingsClose();
     },
     true,
@@ -518,10 +686,10 @@ function wireControls() {
     input.focus();
   });
   document.querySelector("#scenarioCreateModal").addEventListener("click", (event) => {
-    if (event.target.id === "scenarioCreateModal" && !isScenarioCreateDirty()) closeScenarioCreateModal();
+    if (event.target.id === "scenarioCreateModal") requestScenarioCreateClose();
   });
-  document.querySelector("#scenarioCreateClose").addEventListener("click", closeScenarioCreateModal);
-  document.querySelector("#scenarioCreateCancel").addEventListener("click", closeScenarioCreateModal);
+  document.querySelector("#scenarioCreateClose").addEventListener("click", requestScenarioCreateClose);
+  document.querySelector("#scenarioCreateCancel").addEventListener("click", requestScenarioCreateClose);
   document.querySelector("#scenarioCreateForm").addEventListener("submit", createScenarioFromForm);
   document.querySelector("#scenarioNameInput").addEventListener("input", updateScenarioCreateNameState);
   document.querySelector("#scenarioNameInput").addEventListener("blur", () => updateScenarioCreateNameState({ showError: true }));
@@ -584,7 +752,7 @@ function wireControls() {
     toggleAllInactiveScheduleBranches();
   });
   document.querySelector("#scenarioSettingsButton").addEventListener("click", openScenarioSettings);
-  document.querySelector("#holdingSettingsBackdrop").addEventListener("click", closeHoldingSettings);
+  document.querySelector("#holdingSettingsBackdrop").addEventListener("click", requestHoldingSettingsClose);
   document.querySelector("#undoButton").addEventListener("click", undo);
   document.querySelector("#redoButton").addEventListener("click", redo);
   document.querySelector("#zoomInButton").addEventListener("click", () => stepZoom(1));
@@ -639,16 +807,12 @@ function wireControls() {
     }
   });
   document.querySelector("#nodeSettingsBackdrop").addEventListener("click", handleNodeSettingsBackdropClick);
-  document.querySelector("#nodeSettingsCloseConfirmMask").addEventListener("click", (event) => {
-    if (event.target.id === "nodeSettingsCloseConfirmMask") closeSettingsCloseConfirm();
+  document.querySelector("#departmentPickerModal").addEventListener("click", (event) => {
+    if (event.target.id === "departmentPickerModal") closeDepartmentPicker();
   });
-  document.querySelector("#nodeSettingsCloseConfirmX").addEventListener("click", closeSettingsCloseConfirm);
-  document.querySelector("#nodeSettingsCloseConfirmCancel").addEventListener("click", closeSettingsCloseConfirm);
-  document.querySelector("#nodeSettingsCloseConfirmOk").addEventListener("click", () => {
-    const action = settingsCloseConfirmAction || (() => cancelNodeSettings(true));
-    closeSettingsCloseConfirm();
-    action();
-  });
+  document.querySelector("#departmentPickerClose").addEventListener("click", closeDepartmentPicker);
+  document.querySelector("#departmentPickerCancel").addEventListener("click", closeDepartmentPicker);
+  document.querySelector("#departmentPickerSave").addEventListener("click", saveDepartmentPickerSelection);
   document.querySelectorAll(".operation-card").forEach((card) => {
     card.addEventListener("click", () => {
       const sourceId = operationSourceId;
@@ -679,12 +843,13 @@ function wireControls() {
     });
   });
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && isSettingsCloseConfirmOpen) {
-      closeSettingsCloseConfirm();
+    if (window.unsavedChanges.isOpen()) return;
+    if (event.key === "Escape" && isDepartmentPickerOpen) {
+      closeDepartmentPicker();
       return;
     }
     if (event.key === "Escape" && document.body.classList.contains("is-holding-settings-open")) {
-      closeHoldingSettings();
+      requestHoldingSettingsClose();
       return;
     }
     if (event.key === "Escape" && document.body.classList.contains("is-node-settings-open")) {
@@ -696,7 +861,7 @@ function wireControls() {
       return;
     }
     if (event.key === "Escape" && document.body.classList.contains("is-scenario-create-open")) {
-      closeScenarioCreateModal();
+      requestScenarioCreateClose();
       return;
     }
     if (isEditableEventTarget(event.target)) return;
@@ -1187,11 +1352,14 @@ function renderScenarioList() {
   updateScenarioSearchClear();
   const search = scenarioSearchQuery.trim().toLowerCase();
   const scenarios = search ? appState.scenarios.filter((scenarioItem) => scenarioItem.name.toLowerCase().includes(search)) : appState.scenarios;
+  const isIncomingCalls = SECTION_CONFIG.id === "incoming-calls";
   table.innerHTML = `<thead>
     <tr>
       <th>Название</th>
-      <th>Группы</th>
-      <th>Каналы</th>
+      <th>${isIncomingCalls ? "Номера, работающие по сценарию" : "Группы"}</th>
+      <th${isIncomingCalls ? ' class="scenario-processed-header" data-tooltip="Текущее количество обработанных звонков за последние 7 полных дней"' : ""}>${
+        isIncomingCalls ? `Обработано ${iconSvg("info-20", 16)}` : "Каналы"
+      }</th>
       <th aria-label="Действия"></th>
     </tr>
   </thead>
@@ -1202,7 +1370,7 @@ function renderScenarioList() {
         : `<tr><td class="scenario-table-empty" colspan="4">Ничего не найдено</td></tr>`
     }
   </tbody>`;
-  if (footer) footer.innerHTML = "";
+  if (footer) footer.innerHTML = isIncomingCalls ? renderScenarioTableFooter() : "";
   table.querySelectorAll("[data-scenario-action]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -1219,6 +1387,7 @@ function updateScenarioSearchClear() {
 }
 
 function renderScenarioTableRow(scenarioItem) {
+  if (SECTION_CONFIG.id === "incoming-calls") return renderIncomingCallScenarioTableRow(scenarioItem);
   const groups = scenarioGroups(scenarioItem);
   const channels = scenarioItem.channels?.length ? scenarioItem.channels.join(", ") : "";
   const groupOutput = groups || "-";
@@ -1235,6 +1404,33 @@ function renderScenarioTableRow(scenarioItem) {
       </div>
     </td>
   </tr>`;
+}
+
+function renderIncomingCallScenarioTableRow(scenarioItem) {
+  const assignedNumbers = scenarioItem.assignedNumbers || "—";
+  const processed = Number.isFinite(scenarioItem.processed) ? scenarioItem.processed : 0;
+  return `<tr data-scenario-row="${escapeAttr(scenarioItem.id)}">
+    <td><button class="scenario-cell-title scenario-cell-title-button" type="button" data-scenario-action="open" data-scenario-id="${escapeAttr(scenarioItem.id)}" data-tooltip-if-clipped data-tooltip-full="${escapeAttr(scenarioItem.name)}">${escapeHtml(scenarioItem.name)}</button></td>
+    <td><span data-tooltip-if-clipped data-tooltip-full="${escapeAttr(assignedNumbers)}">${escapeHtml(assignedNumbers)}</span></td>
+    <td><span>${processed}</span></td>
+    <td>
+      <div class="scenario-row-actions">
+        <button type="button" data-scenario-action="open" data-scenario-id="${escapeAttr(scenarioItem.id)}" aria-label="Настроить" data-tooltip="Настроить">${iconSvg("settings-20", 20)}</button>
+        <button type="button" data-scenario-action="copy" data-scenario-id="${escapeAttr(scenarioItem.id)}" aria-label="Копировать" data-tooltip="Копировать">${iconSvg("copy-20", 20)}</button>
+        <button type="button" data-scenario-action="delete" data-scenario-id="${escapeAttr(scenarioItem.id)}" aria-label="Удалить" data-tooltip="Удалить">${iconSvg("delete-20", 20)}</button>
+      </div>
+    </td>
+  </tr>`;
+}
+
+function renderScenarioTableFooter() {
+  return `<div class="scenario-table-pages" aria-label="Пагинация">
+      <button class="scenario-page-button is-disabled" type="button" aria-label="Предыдущая страница" disabled><span class="cmgui-icon">${iconSvg("arrow-left-16", 16)}</span></button>
+      <div class="scenario-page-tabs"><span class="is-active">1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+      <button class="scenario-page-button" type="button" aria-label="Следующая страница"><span class="cmgui-icon">${iconSvg("arrow-right-16", 16)}</span></button>
+    </div>
+    <div class="scenario-table-count">1000 строк</div>
+    <div class="scenario-table-size"><span>1</span><span>25 ${iconSvg("arrow-down-16", 16)}</span></div>`;
 }
 
 function handleScenarioTableAction(action, scenarioId) {
@@ -1592,13 +1788,13 @@ function closeNodeContextMenu() {
 
 function scheduleNodeSettingsDropdownClose(target) {
   window.setTimeout(() => {
-    if (!settingsNodeId || isSettingsCloseConfirmOpen) return;
+    if (!settingsNodeId || window.unsavedChanges.isOpen()) return;
     if (!(target instanceof Element)) return;
     const sidebar = document.querySelector("#nodeSettingsSidebar");
     if (!sidebar || !sidebar.contains(target)) return;
     if (
       target.closest(
-        ".node-dropdown, #startChannelsSelect, #groupSelect, #employeeSelect, #distributionSelect, [id^='scheduleSelect-'], [id^='segmentSelect-'], [id^='conditionParameterSelect-'], [id^='conditionOperatorSelect-'], [id^='conditionValueSelect-'], #startEmployeeSelect, #startGroupSelect",
+        ".node-dropdown, [id^='callDepartment'][id$='Select'], #startChannelsSelect, #groupSelect, #employeeSelect, #distributionSelect, [id^='scheduleSelect-'], [id^='segmentSelect-'], [id^='conditionParameterSelect-'], [id^='conditionOperatorSelect-'], [id^='conditionValueSelect-'], #startEmployeeSelect, #startGroupSelect",
       )
     ) {
       return;
@@ -1615,6 +1811,9 @@ function closeOpenNodeSettingsDropdowns() {
   if (isStartNode(nodeItem)) {
     if (!draft.channelsDropdownOpen && !draft.employeeDropdownOpen && !draft.groupDropdownOpen) return;
     patch = { channelsDropdownOpen: false, employeeDropdownOpen: false, groupDropdownOpen: false };
+  } else if (isCallDepartmentNode(nodeItem)) {
+    if (!draft.openCallSelect) return;
+    patch = { openCallSelect: "" };
   } else if (isGroupTransferNode(nodeItem)) {
     if (!draft.groupDropdownOpen && !draft.distributionDropdownOpen) return;
     patch = { groupDropdownOpen: false, distributionDropdownOpen: false };
@@ -1729,6 +1928,7 @@ function commitNodeTitleEdit() {
 
 function applyCurrentAutoTitle(nodeItem) {
   if (isStartNode(nodeItem)) return applyStartTitle(nodeItem, getStartSettings(nodeItem));
+  if (isCallDepartmentNode(nodeItem)) return applyCallDepartmentTitle(nodeItem, getNodeSettings(nodeItem));
   if (isGroupTransferNode(nodeItem)) return applyGroupTransferTitle(nodeItem, getGroupTransferSettings(nodeItem));
   if (isSimpleTransferNode(nodeItem)) return applySimpleTransferTitle(nodeItem, getSimpleTransferSettings(nodeItem));
   if (isInfoMessageNode(nodeItem)) return applyInfoMessageTitle(nodeItem, getInfoMessageSettings(nodeItem));
@@ -3550,7 +3750,7 @@ function startSettingsTitleEdit(event) {
   if (!nodeItem || isStartNode(nodeItem)) return;
   hideEdgeTooltip();
   isSettingsTitleEditing = true;
-  settingsTitleBeforeEdit = nodeItem.title || settingsTitleForNode(nodeItem);
+  settingsTitleBeforeEdit = settingsTitleForNode(nodeItem);
   const wrap = document.querySelector(".node-settings-title-wrap");
   const input = document.querySelector("#nodeSettingsTitleInput");
   wrap?.classList.add("is-editing");
@@ -3571,7 +3771,7 @@ function commitSettingsTitleEdit() {
   }
   const nextTitle = input.value.trim();
   const previousTitle = nodeItem.title || "";
-  if (nextTitle && nextTitle !== previousTitle) {
+  if (nextTitle && nextTitle !== previousTitle && nextTitle !== settingsTitleBeforeEdit) {
     pushHistory();
     nodeItem.title = nextTitle;
     nodeItem.customTitle = true;
@@ -3985,7 +4185,7 @@ function canReceiveInput(nodeItem) {
 }
 
 function isTransferOperationNode(nodeItem) {
-  return isGroupTransferNode(nodeItem) || isSimpleTransferNode(nodeItem);
+  return isGroupTransferNode(nodeItem) || isSimpleTransferNode(nodeItem) || isCallDepartmentNode(nodeItem);
 }
 
 function renderProperties() {
@@ -4548,6 +4748,9 @@ function nodeOutputs(nodeItem) {
 }
 
 function transferOutputs(nodeItem) {
+  if (isCallDepartmentNode(nodeItem)) {
+    return [{ key: "failed", label: "Никто не ответил", tone: "plain", placeholder: true, icon: "fail" }];
+  }
   if (nodeItem.operationType === "employee-transfer") {
     return [{ key: "failed", label: "Сотрудник не ответил", tone: "plain", placeholder: true, icon: "fail" }];
   }
@@ -5065,7 +5268,6 @@ function nodeMapTextClipped(value, maxLength) {
 }
 
 function openNodeSettings(nodeId) {
-  closeSettingsCloseConfirm();
   if (settingsNodeId && settingsNodeId !== nodeId) {
     const previousSettingsNodeId = settingsNodeId;
     syncOpenNodeSettingsDraft();
@@ -5086,6 +5288,154 @@ function openNodeSettings(nodeId) {
   render();
 }
 
+function loadDepartmentDirectory(fallback) {
+  try {
+    const data = JSON.parse(localStorage.getItem("uis-departments-v1"));
+    if (!data || !Array.isArray(data.departments) || !Array.isArray(data.employees)) return fallback;
+    const byId = new Map(data.employees.map(employee => [employee.id, employee]));
+    const directory = new Map(fallback.map(department => [department.name, department]));
+    for (const department of data.departments) {
+      if (department.kind && department.kind !== "company") continue;
+      const employees = department.members.map(id => byId.get(id)).filter(employee =>
+        employee && (employee.external || employee.licenses.includes("ВАТС")) && !department.disabledMembers?.includes(employee.id)
+      ).map(employee => ({
+        name: employee.name,
+        number: employee.number || employee.phone || "—",
+        order: employee.rule,
+        timeout: employee.seconds,
+      }));
+      directory.set(department.name, {name: department.name, employees});
+    }
+    return [...directory.values()];
+  } catch {
+    return fallback;
+  }
+}
+
+function openDepartmentPicker() {
+  const nodeItem = getNode(settingsNodeId);
+  if (!isCallDepartmentNode(nodeItem)) return;
+  const settings = getNodeSettingsDraft(nodeItem);
+  if (settings.departmentName && !CALL_DEPARTMENTS.some((item) => item.name === settings.departmentName)) {
+    CALL_DEPARTMENTS.push({
+      name: settings.departmentName,
+      employees: settings.employees.map((employee) => ({ name: employee.name, number: employee.number, order: employee.order })),
+    });
+  }
+  isDepartmentPickerOpen = true;
+  departmentPickerSelectedName = settings.departmentName || CALL_DEPARTMENTS[0]?.name || "";
+  departmentPickerSearchQuery = "";
+  document.body.classList.add("is-department-picker-open");
+  document.querySelector("#departmentPickerModal")?.setAttribute("aria-hidden", "false");
+  renderDepartmentPicker();
+}
+
+function closeDepartmentPicker() {
+  const wasOpen = isDepartmentPickerOpen;
+  isDepartmentPickerOpen = false;
+  departmentPickerSelectedName = "";
+  departmentPickerSearchQuery = "";
+  document.body.classList.remove("is-department-picker-open");
+  document.querySelector("#departmentPickerModal")?.setAttribute("aria-hidden", "true");
+  if (wasOpen) document.querySelector("#callDepartmentSelect")?.focus({ preventScroll: true });
+}
+
+function saveDepartmentPickerSelection() {
+  const nodeItem = getNode(settingsNodeId);
+  if (!selectCallDepartment(nodeItem, departmentPickerSelectedName)) return;
+  closeDepartmentPicker();
+  renderNodeSettingsSidebar();
+  document.querySelector("#callDepartmentSelect")?.focus({ preventScroll: true });
+}
+
+function selectCallDepartment(nodeItem, name) {
+  const department = CALL_DEPARTMENTS.find((item) => item.name === name);
+  if (!isCallDepartmentNode(nodeItem)) return false;
+  const current = getNodeSettingsDraft(nodeItem);
+  if (current.departmentName === name) {
+    updateNodeSettingsDraft(nodeItem, { openCallSelect: "" });
+    return true;
+  }
+  if (!department) return false;
+  delete settingsErrors[nodeItem.id];
+  updateNodeSettingsDraft(nodeItem, {
+    departmentName: department.name,
+    employees: createCallDepartmentEmployees(department),
+    openCallSelect: "",
+    numbersOpen: true,
+  });
+  return true;
+}
+
+function renderDepartmentPicker() {
+  const body = document.querySelector("#departmentPickerBody");
+  if (!body || !isDepartmentPickerOpen) return;
+  const query = departmentPickerSearchQuery.trim().toLowerCase();
+  const departments = CALL_DEPARTMENTS.filter((item) => item.name.toLowerCase().includes(query));
+  const selectedDepartment = CALL_DEPARTMENTS.find((item) => item.name === departmentPickerSelectedName);
+  body.innerHTML = `<div class="department-picker-list-panel">
+      <label class="cmgui-text-field department-picker-search">
+        <span class="cmgui-text-field-wrapper">
+          <span class="cmgui-icon">${iconSvg("search-20", 20)}</span>
+          <input class="cmgui-text-field-input" id="departmentPickerSearch" placeholder="Найти" value="${escapeAttr(departmentPickerSearchQuery)}" />
+        </span>
+      </label>
+      <div class="department-picker-list" role="listbox" aria-label="Отделы">
+        ${
+          departments.length
+            ? departments
+                .map(
+                  (department) => `<button class="department-picker-list-item ${department.name === departmentPickerSelectedName ? "is-selected" : ""}" type="button" data-department-name="${escapeAttr(department.name)}" role="option" aria-selected="${department.name === departmentPickerSelectedName}">
+                    <span>${escapeHtml(department.name)}</span>
+                    ${department.name === departmentPickerSelectedName ? `<span class="cmgui-icon">${iconSvg("settings-20", 20)}</span>` : ""}
+                  </button>`,
+                )
+                .join("")
+            : `<div class="department-picker-empty">Ничего не найдено</div>`
+        }
+      </div>
+      <button class="department-picker-create" id="departmentPickerCreate" type="button"><span class="cmgui-icon">${iconSvg("add-20", 20)}</span><span>Добавить новый отдел</span></button>
+    </div>
+    <div class="department-picker-employees">
+      ${
+        selectedDepartment
+          ? selectedDepartment.employees
+              .map(
+                (employee, index) => `<div class="department-picker-employee"><span class="department-picker-order">${index + 1}</span><span>${escapeHtml(employee.name)}</span></div>`,
+              )
+              .join("")
+          : `<div class="department-picker-empty">Выберите отдел</div>`
+      }
+    </div>`;
+  const searchInput = body.querySelector("#departmentPickerSearch");
+  searchInput?.addEventListener("input", (event) => {
+    departmentPickerSearchQuery = event.target.value;
+    renderDepartmentPicker();
+    const nextInput = document.querySelector("#departmentPickerSearch");
+    nextInput?.focus();
+    nextInput?.setSelectionRange(departmentPickerSearchQuery.length, departmentPickerSearchQuery.length);
+  });
+  body.querySelectorAll("[data-department-name]").forEach((button) => {
+    button.addEventListener("click", () => {
+      departmentPickerSelectedName = button.dataset.departmentName;
+      renderDepartmentPicker();
+    });
+  });
+  body.querySelector("#departmentPickerCreate")?.addEventListener("click", () => {
+    const existingNumbers = CALL_DEPARTMENTS.filter((item) => item.name.startsWith("Новый отдел")).length;
+    const department = {
+      name: existingNumbers ? `Новый отдел ${existingNumbers + 1}` : "Новый отдел",
+      employees: [{ name: "Новый сотрудник", number: "0000000", order: "Одновременно" }],
+    };
+    CALL_DEPARTMENTS.push(department);
+    departmentPickerSelectedName = department.name;
+    departmentPickerSearchQuery = "";
+    renderDepartmentPicker();
+  });
+  const saveButton = document.querySelector("#departmentPickerSave");
+  if (saveButton) saveButton.disabled = !selectedDepartment;
+}
+
 function openScenarioSettings() {
   const startNode = state.nodes.find((nodeItem) => isStartNode(nodeItem));
   if (!startNode) return;
@@ -5093,7 +5443,7 @@ function openScenarioSettings() {
 }
 
 function closeNodeSettings(clearSelection = true) {
-  closeSettingsCloseConfirm();
+  closeDepartmentPicker();
   closeSettingsTitleEdit();
   syncOpenNodeSettingsDraft();
   if (settingsNodeId) markClosedSettingsValidation(settingsNodeId);
@@ -5131,7 +5481,7 @@ function cancelNodeSettings(clearSelection = true) {
 }
 
 function cancelPendingNodeSettings(clearSelection = true) {
-  closeSettingsCloseConfirm();
+  closeDepartmentPicker();
   closeSettingsTitleEdit();
   closeOutcomeMenu();
   const nodeId = settingsNodeId;
@@ -5193,16 +5543,17 @@ function requestNodeSettingsClose() {
 }
 
 function requestScenarioList() {
-  if (settingsNodeId) closeNodeSettings(false);
-  if (hasUnsavedScenarioChanges) {
-    openSettingsCloseConfirm({
-      title: "Выход из сценария",
-      message: "Внесенные изменения сценария не будут сохранены. Вы уверены что хотите выйти из сценария?",
-      okText: "Выйти",
-      action: () => showScenarioList({ skipUnsavedConfirm: true }),
+  if (settingsNodeId) syncOpenNodeSettingsDraft();
+  if (hasUnsavedPageChanges()) {
+    window.unsavedChanges.confirm(() => {
+      if (settingsNodeId) closeNodeSettings(false);
+      closeHoldingSettings();
+      discardScenarioChanges();
+      showScenarioList();
     });
     return;
   }
+  if (settingsNodeId) closeNodeSettings(false);
   showScenarioList();
 }
 
@@ -5210,25 +5561,24 @@ function handleNodeSettingsBackdropClick() {
   requestNodeSettingsClose();
 }
 
-function openSettingsCloseConfirm(options = {}) {
-  isSettingsCloseConfirmOpen = true;
-  settingsCloseConfirmAction = options.action || (() => cancelNodeSettings(true));
-  document.body.classList.add("is-settings-close-confirm-open");
-  const modal = document.querySelector("#nodeSettingsCloseConfirm");
-  modal?.setAttribute("aria-hidden", "false");
-  const title = modal?.querySelector("#nodeSettingsCloseConfirmTitle");
-  const message = modal?.querySelector(".cmgui-modal-main p");
-  const okButton = modal?.querySelector("#nodeSettingsCloseConfirmOk");
-  if (title) title.textContent = options.title || "Выход без сохранения";
-  if (message) message.textContent = options.message || "Внесенные изменения не будут сохранены. Вы уверены что хотите выйти без сохранения?";
-  if (okButton) okButton.textContent = options.okText || "Выйти";
+function hasUnsavedPageChanges() {
+  return hasUnsavedScenarioChanges || isScenarioCreateDirty() || isHoldingSettingsDirty()
+    || Boolean(settingsNodeId && hasUnsavedNodeSettings(settingsNodeId));
 }
 
-function closeSettingsCloseConfirm() {
-  isSettingsCloseConfirmOpen = false;
-  settingsCloseConfirmAction = null;
-  document.body.classList.remove("is-settings-close-confirm-open");
-  document.querySelector("#nodeSettingsCloseConfirm")?.setAttribute("aria-hidden", "true");
+function discardScenarioChanges() {
+  window.clearTimeout(persistTimer);
+  persistTimer = null;
+  const scenario = getCurrentScenario();
+  if (scenario && savedScenario?.id === scenario.id) {
+    Object.assign(scenario, clone(savedScenario));
+    state = scenario.board;
+    persistAppState();
+  }
+  hasUnsavedScenarioChanges = false;
+  closeScenarioCreateModal();
+  closeHoldingSettings();
+  if (settingsNodeId) delete settingsDrafts[settingsNodeId];
 }
 
 function hasUnsavedNodeSettings(nodeId) {
@@ -5242,8 +5592,7 @@ function hasUnsavedNodeSettings(nodeId) {
 
 function handleBeforeUnload(event) {
   flushPendingPersist();
-  const hasUnsavedSettings = Boolean(settingsNodeId && hasUnsavedNodeSettings(settingsNodeId));
-  if (!hasUnsavedSettings && !hasUnsavedScenarioChanges) return;
+  if (!hasUnsavedPageChanges()) return;
   event.preventDefault();
   event.returnValue = "Внесенные изменения не будут сохранены.";
   return event.returnValue;
@@ -5252,6 +5601,7 @@ function handleBeforeUnload(event) {
 function stableStringifySettings(nodeItem, settings) {
   if (isStartNode(nodeItem)) return JSON.stringify(normalizeComparableStartSettings(settings));
   if (isFinishNode(nodeItem)) return JSON.stringify({});
+  if (isCallDepartmentNode(nodeItem)) return JSON.stringify(normalizeComparableCallDepartmentSettings(settings));
   if (isGroupTransferNode(nodeItem)) return JSON.stringify(normalizeComparableGroupTransferSettings(settings));
   if (isInfoMessageNode(nodeItem)) return JSON.stringify(normalizeComparableInfoMessageSettings(settings));
   if (isContactFormNode(nodeItem)) return JSON.stringify(normalizeComparableContactFormSettings(settings));
@@ -5295,7 +5645,8 @@ function renderNodeSettingsSidebar() {
   const showCycleSettings = isTransferOperationNode(nodeItem) && getCycleNodeIds().has(nodeItem.id);
   const showPrimarySettingsHead = showCycleSettings || isMenuNode(nodeItem);
   sidebar.classList.toggle("is-wide", isConditionNode(nodeItem));
-  sidebar.innerHTML = `<form class="node-settings-form ${isConditionNode(nodeItem) ? "is-condition-settings" : ""}" id="nodeSettingsForm">
+  sidebar.classList.toggle("is-call-department", isCallDepartmentNode(nodeItem));
+  sidebar.innerHTML = `<form class="node-settings-form ${isConditionNode(nodeItem) ? "is-condition-settings" : ""} ${isCallDepartmentNode(nodeItem) ? "is-call-department-settings" : ""}" id="nodeSettingsForm">
     <header class="node-settings-header">
       ${renderNodeSettingsTitle(title, canEditTitle)}
       <button class="node-settings-close" type="button" id="nodeSettingsClose" title="Закрыть" aria-label="Закрыть">
@@ -5471,8 +5822,8 @@ function wireHoldingSettingsSidebar(sidebar, settings) {
       renderHoldingSettingsSidebar();
     }, 0);
   };
-  sidebar.querySelector("#holdingSettingsClose")?.addEventListener("click", closeHoldingSettings);
-  sidebar.querySelector("#holdingSettingsCancel")?.addEventListener("click", closeHoldingSettings);
+  sidebar.querySelector("#holdingSettingsClose")?.addEventListener("click", requestHoldingSettingsClose);
+  sidebar.querySelector("#holdingSettingsCancel")?.addEventListener("click", requestHoldingSettingsClose);
   sidebar.querySelector("#holdingSettingsForm")?.addEventListener("submit", (event) => {
     event.preventDefault();
     saveHoldingSettingsFromSidebar();
@@ -5555,6 +5906,17 @@ function openHoldingSettings() {
   document.querySelector("#holdingSettingsSidebar")?.setAttribute("aria-hidden", "false");
   document.querySelector("#holdingSettingsBackdrop")?.setAttribute("aria-hidden", "false");
   renderHoldingSettingsSidebar();
+}
+
+function isHoldingSettingsDirty() {
+  return holdingSettingsDraft !== null
+    && JSON.stringify(normalizeComparableHoldingSettings(collectHoldingSettingsDraft()))
+      !== JSON.stringify(normalizeComparableHoldingSettings(getScenarioHoldingSettings()));
+}
+
+function requestHoldingSettingsClose() {
+  if (isHoldingSettingsDirty()) window.unsavedChanges.confirm(closeHoldingSettings);
+  else closeHoldingSettings();
 }
 
 function closeHoldingSettings() {
@@ -5721,6 +6083,7 @@ function cssEscape(value) {
 function renderPrimarySettingsCard(nodeItem, settings, errors, showHeader = true) {
   if (isStartNode(nodeItem)) return renderStartSettingsCards(settings, errors);
   if (isFinishNode(nodeItem)) return renderFinishCard();
+  if (isCallDepartmentNode(nodeItem)) return renderCallDepartmentCard(settings, errors);
   if (isGroupTransferNode(nodeItem)) return renderGroupTransferCard(settings, errors, showHeader);
   if (isInfoMessageNode(nodeItem)) return renderInfoMessageCard(settings, errors, showHeader);
   if (isContactFormNode(nodeItem)) return renderContactFormCard(settings, showHeader);
@@ -5851,6 +6214,107 @@ function renderGroupTransferCard(settings, errors = {}, showHeader = true) {
         : ""
     }
   </section>`;
+}
+
+function renderCallDepartmentCard(settings, errors = {}) {
+  const hasDepartment = Boolean(settings.departmentName);
+  const inheritsRouting = settings.callMode === "department";
+  const durationOptions = [...new Set([5, 10, 15, 20, 30, 45, 60, settings.employeeTimeout])]
+    .sort((a, b) => a - b)
+    .map((seconds) => [String(seconds), `${seconds} сек`]);
+  const departmentNames = [...new Set([...CALL_DEPARTMENTS.map((item) => item.name), ...(hasDepartment ? [settings.departmentName] : [])])];
+  return `<section class="call-department-voice" aria-label="Голосовое сообщение клиенту">
+      <div>Голосовое сообщение клиенту:</div>
+      <div class="call-department-radio-row" role="radiogroup" aria-label="Голосовое сообщение клиенту">
+        ${renderCallDepartmentRadio("customerMessageType", "default", "По умолчанию", settings.customerMessageType)}
+        ${renderCallDepartmentRadio("customerMessageType", "custom", "Моя мелодия", settings.customerMessageType)}
+        ${renderCallDepartmentRadio("customerMessageType", "speech", "Синтез речи", settings.customerMessageType)}
+      </div>
+      <div class="call-department-audio-card">
+        <span class="call-department-audio-icon">${iconSvg("call-music-32", 32)}</span>
+        <span><strong>Музыка переадресации</strong><small>${settings.customerMessageType === "default" ? "Системная мелодия" : settings.customerMessageType === "custom" ? "Моя мелодия" : "Синтез речи"}</small></span>
+        <button type="button" data-call-department-play aria-label="Прослушать">${iconSvg("call-play-20", 20)}</button>
+      </div>
+    </section>
+    <div class="call-department-select ${errors.departmentName ? "is-error" : ""}">
+      ${renderDesignSelect("callDepartmentSelect", "Отдел", settings.departmentName, [["", "Выберите отдел"], ...departmentNames.map((name) => [name, name])], settings.openCallSelect === "department", {
+        popup: () => renderDropdownPopup({
+          id: "callDepartmentSelect",
+          options: departmentNames.map((name) => ({ value: name, title: name })),
+          action: { value: "", text: "Добавить новый отдел" },
+          width: "300px",
+        }),
+      })}
+      ${errors.departmentName ? `<span class="settings-field-error">${escapeHtml(errors.departmentName)}</span>` : ""}
+    </div>
+    ${renderCallDepartmentSwitch("callMode", "Настройка дозвона как в отделе", inheritsRouting, "", !hasDepartment)}
+    <div class="call-department-routing-row">
+      ${renderDesignSelect("callDepartmentOrderSelect", "Порядок дозвона", inheritsRouting ? "priority" : settings.callOrder,
+        [["priority", "По порядку"], ["simultaneous", "Одновременно всем"], ["queued", "По очереди"]], settings.openCallSelect === "order",
+        { disabled: inheritsRouting || !hasDepartment })}
+      ${renderDesignSelect("callDepartmentTimeoutSelect", "Время звонка сотруднику", String(inheritsRouting ? 15 : settings.employeeTimeout),
+        durationOptions, settings.openCallSelect === "timeout", { disabled: inheritsRouting || !hasDepartment })}
+    </div>
+    ${hasDepartment ? `<button class="call-department-numbers" type="button" data-call-department-section="numbersOpen" aria-expanded="${settings.numbersOpen}" ${settings.numbersOpen ? 'aria-controls="callDepartmentEmployees"' : ""}>Номера и порядок дозвона</button>
+      ${settings.numbersOpen ? renderCallDepartmentEmployeesTable(settings, inheritsRouting) : ""}` : ""}
+    <section class="node-settings-card call-department-employee-message">
+      ${renderCallDepartmentSwitch("employeeMessageEnabled", "Сообщение сотруднику перед разговором", settings.employeeMessageEnabled, "Сообщение проигрывается сотруднику перед соединением с клиентом.")}
+    </section>
+    ${renderCallDepartmentAccordion(
+      "Технические настройки",
+      "technicalOpen",
+      settings.technicalOpen,
+      `<div class="call-department-technical-label">При звонке показывать сотруднику:</div>
+        <div class="call-department-radio-column" role="radiogroup" aria-label="Номер для сотрудника">
+          ${renderCallDepartmentRadio("callerNumberMode", "client", "Номер звонящего клиента", settings.callerNumberMode)}
+          ${renderCallDepartmentRadio("callerNumberMode", "company", "Номер компании, на который звонил клиент", settings.callerNumberMode)}
+        </div>
+        ${renderCallDepartmentSwitch("startBeforeAnswer", "«Начинать» звонок до ответа сотрудника", settings.startBeforeAnswer, "При отключении клиент не сможет слышать музыку и сообщения перед разговором, только гудки. Такой звонок не будет тарифицироваться до начала разговора.")}`,
+    )}
+    ${renderCallDepartmentAccordion(
+      "Дополнительные возможности",
+      "queueOpen",
+      settings.queueOpen,
+      renderCallDepartmentSwitch("queueEnabled", "Ставить звонок в очередь, если сотрудники заняты", settings.queueEnabled),
+    )}`;
+}
+
+function renderCallDepartmentEmployeesTable(settings, inheritsRouting) {
+  const department = CALL_DEPARTMENTS.find((item) => item.name === settings.departmentName);
+  const employees = inheritsRouting && department ? department.employees : settings.employees;
+  return `<div id="callDepartmentEmployees" class="call-department-table ${inheritsRouting ? "is-inherited" : ""}" role="table" aria-label="Сотрудники отдела">
+    <div class="call-department-table-row is-header" role="row">
+      <span role="columnheader">№</span><span role="columnheader">Сотрудник</span><span role="columnheader">Внутренний номер</span>
+    </div>
+    ${employees.map((employee, index) => `<div class="call-department-table-row" role="row" ${inheritsRouting ? "" : `draggable="true" data-call-department-employee-row="${index}"`}>
+      <span role="cell">${iconSvg("drag-and-drop", 20)}<span class="call-department-row-order">${index + 1}</span></span>
+      <span role="cell">${escapeHtml(employee.name)}</span>
+      <span role="cell">${escapeHtml(employee.number)}</span>
+    </div>`).join("")}
+  </div>`;
+}
+
+function renderCallDepartmentAccordion(title, key, open, content) {
+  return `<section class="node-settings-card call-department-accordion ${open ? "is-open" : ""}">
+    <button class="node-settings-card-head" type="button" data-call-department-section="${key}" aria-expanded="${open}">
+      <span>${escapeHtml(title)}</span><span class="cmgui-icon">${iconSvg(open ? "arrow-up" : "arrow-down", 20)}</span>
+    </button>
+    ${open ? `<div class="node-settings-card-content">${content}</div>` : ""}
+  </section>`;
+}
+
+function renderCallDepartmentRadio(name, value, label, selectedValue) {
+  return `<label class="cmgui-radio"><input type="radio" name="${name}" value="${value}" ${selectedValue === value ? "checked" : ""} /><span class="cmgui-radio-mark"></span><span>${escapeHtml(label)}</span></label>`;
+}
+
+function renderCallDepartmentSwitch(key, label, active, tooltip = "", disabled = false) {
+  return `<div class="call-department-switch-row">
+    <button class="call-department-switch-control" type="button" role="switch" data-call-department-switch="${key}" aria-checked="${Boolean(active)}" ${disabled ? "disabled" : ""}>
+      <span class="cmgui-switcher ${active ? "is-active" : ""}" aria-hidden="true"><span></span></span>
+      <span>${escapeHtml(label)}</span>
+    </button>
+    ${tooltip ? `<span class="cmgui-icon" tabindex="0" aria-label="${escapeAttr(tooltip)}" data-tooltip="${escapeAttr(tooltip)}">${iconSvg("info-20", 20)}</span>` : ""}
+  </div>`;
 }
 
 function renderSimpleTransferCard(nodeItem, settings, errors = {}, showHeader = true) {
@@ -6172,17 +6636,17 @@ function renderMenuWait(settings) {
   </div>`;
 }
 
-function renderDesignSelect(id, label, value, options, isOpen) {
+function renderDesignSelect(id, label, value, options, isOpen, { disabled = false, popup = () => renderSelectPopup(id, options) } = {}) {
   const selected = options.find(([optionValue]) => optionValue === value) || options[0];
   return `<div class="cmgui-select-container distribution-select">
     <div class="cmgui-select cmgui-select-size-medium">
-      <button class="cmgui-select-field ${isOpen ? "cmgui-select-field-active" : ""}" type="button" id="${id}" aria-expanded="${isOpen}">
+      <button class="cmgui-select-field ${isOpen ? "cmgui-select-field-active" : ""}" type="button" id="${id}" aria-expanded="${isOpen}" ${disabled ? "disabled" : ""}>
         <span class="cmgui-select-label cmgui-select-label-active"><span class="cmgui-select-label-text-active">${escapeHtml(label)}</span></span>
         <span class="cmgui-select-field-output">${escapeHtml(selected[1])}</span>
         <span class="cmgui-select-field-suffix">${iconSvg("arrow-list-down", 20)}</span>
       </button>
     </div>
-    ${isOpen ? renderSelectPopup(id, options) : ""}
+    ${isOpen && !disabled ? popup() : ""}
   </div>`;
 }
 
@@ -6304,6 +6768,91 @@ function wireNodeSettingsSidebar(sidebar, nodeItem, settings) {
   sidebar.querySelector("#nodeSettingsForm")?.addEventListener("submit", (event) => {
     event.preventDefault();
     syncOpenNodeSettingsDraft();
+  });
+  sidebar.querySelectorAll("[data-call-department-section]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.callDepartmentSection;
+      updateNodeSettingsDraft(nodeItem, { [key]: !getNodeSettingsDraft(nodeItem)[key] });
+      renderNodeSettingsSidebar();
+    });
+  });
+  sidebar.querySelectorAll('input[name="customerMessageType"], input[name="callerNumberMode"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      updateNodeSettingsDraft(nodeItem, { [radio.name]: radio.value });
+      renderNodeSettingsSidebar();
+    });
+  });
+  sidebar.querySelectorAll("[data-call-department-switch]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.callDepartmentSwitch;
+      const current = getNodeSettingsDraft(nodeItem)[key];
+      const value = key === "callMode" ? (current === "department" ? "override" : "department") : !current;
+      updateNodeSettingsDraft(nodeItem, { [key]: value, openCallSelect: "" });
+      renderNodeSettingsSidebar();
+    });
+  });
+  for (const [id, key] of [
+    ["callDepartmentSelect", "department"],
+    ["callDepartmentOrderSelect", "order"],
+    ["callDepartmentTimeoutSelect", "timeout"],
+  ]) {
+    sidebar.querySelector(`#${id}`)?.addEventListener("click", () => {
+      updateNodeSettingsDraft(nodeItem, { openCallSelect: settings.openCallSelect === key ? "" : key });
+      renderNodeSettingsSidebar();
+      const trigger = sidebar.querySelector(`#${id}`);
+      const search = sidebar.querySelector(`[data-dropdown-search="${id}"]`);
+      (search || trigger)?.focus({ preventScroll: true });
+    });
+    const popup = sidebar.querySelector(`[data-dropdown-popup-for="${id}"]`);
+    popup?.querySelector("input")?.addEventListener("input", (event) => {
+      const query = event.target.value.trim().toLocaleLowerCase("ru");
+      popup.querySelectorAll(".cmgui-list-li").forEach((item) => {
+        item.hidden = !item.textContent.toLocaleLowerCase("ru").includes(query);
+      });
+    });
+    popup?.querySelectorAll("[data-dropdown-value]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const value = button.dataset.dropdownValue;
+        if (key === "department" && value) {
+          selectCallDepartment(nodeItem, value);
+        } else if (key === "department") {
+          updateNodeSettingsDraft(nodeItem, { openCallSelect: "" });
+          openDepartmentPicker();
+        } else {
+          const patch = key === "order" ? { callOrder: value } : { employeeTimeout: Number(value) };
+          updateNodeSettingsDraft(nodeItem, { ...patch, openCallSelect: "" });
+        }
+        renderNodeSettingsSidebar();
+        if (isDepartmentPickerOpen) document.querySelector("#departmentPickerSearch")?.focus();
+        else sidebar.querySelector(`#${id}`)?.focus({ preventScroll: true });
+      });
+    });
+  }
+  sidebar.querySelectorAll("[data-call-department-employee-row]").forEach((row) => {
+    row.addEventListener("dragstart", (event) => {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", row.dataset.callDepartmentEmployeeRow);
+      row.classList.add("is-dragging");
+    });
+    row.addEventListener("dragend", () => row.classList.remove("is-dragging"));
+    row.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      row.classList.add("is-drop-target");
+    });
+    row.addEventListener("dragleave", () => row.classList.remove("is-drop-target"));
+    row.addEventListener("drop", (event) => {
+      event.preventDefault();
+      row.classList.remove("is-drop-target");
+      const fromIndex = Number(event.dataTransfer.getData("text/plain"));
+      const toIndex = Number(row.dataset.callDepartmentEmployeeRow);
+      if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex === toIndex) return;
+      updateNodeSettingsDraft(nodeItem, { employees: moveArrayItem(getNodeSettingsDraft(nodeItem).employees, fromIndex, toIndex) });
+      renderNodeSettingsSidebar();
+    });
+  });
+  sidebar.querySelector("[data-call-department-play]")?.addEventListener("click", (event) => {
+    event.currentTarget.classList.toggle("is-playing");
+    event.currentTarget.setAttribute("aria-label", event.currentTarget.classList.contains("is-playing") ? "Остановить" : "Прослушать");
   });
   sidebar.querySelector("#startScenarioNameInput")?.addEventListener("input", (event) => {
     const errors = { ...(settingsErrors[nodeItem.id] || {}) };
@@ -6911,6 +7460,7 @@ function collectGroupTransferSettings(sidebar, settings) {
 function collectNodeSettings(sidebar, nodeItem, settings) {
   if (isStartNode(nodeItem)) return collectStartSettings(sidebar, settings);
   if (isFinishNode(nodeItem)) return {};
+  if (isCallDepartmentNode(nodeItem)) return createCallDepartmentSettings(settings);
   if (isGroupTransferNode(nodeItem)) return collectGroupTransferSettings(sidebar, settings);
   if (isInfoMessageNode(nodeItem)) return collectInfoMessageSettings(sidebar, settings);
   if (isContactFormNode(nodeItem)) return collectContactFormSettings(sidebar, settings);
@@ -6984,6 +7534,7 @@ function collectConditionSettings(settings) {
 function validateNodeSettings(nodeItem, settings) {
   if (isStartNode(nodeItem)) return settings.name.trim() ? {} : { name: true };
   if (isFinishNode(nodeItem)) return {};
+  if (isCallDepartmentNode(nodeItem)) return settings.departmentName ? {} : { departmentName: "Выберите отдел" };
   if (isGroupTransferNode(nodeItem)) return settings.groupName ? {} : { groupName: "Выберите отдел" };
   if (isInfoMessageNode(nodeItem)) return settings.messageText.trim() ? {} : { messageText: true };
   if (isContactFormNode(nodeItem)) return {};
@@ -7013,6 +7564,7 @@ function hasInvalidScenarioNodes() {
 function closeDropdownPatchForNode(nodeItem) {
   if (isStartNode(nodeItem)) return { channelsDropdownOpen: false, employeeDropdownOpen: false, groupDropdownOpen: false };
   if (isFinishNode(nodeItem)) return {};
+  if (isCallDepartmentNode(nodeItem)) return { openCallSelect: "" };
   if (isGroupTransferNode(nodeItem)) return { groupDropdownOpen: false, distributionDropdownOpen: false };
   if (isInfoMessageNode(nodeItem)) return {};
   if (isContactFormNode(nodeItem)) return {};
@@ -7120,6 +7672,72 @@ function createGroupTransferSettings(overrides = {}) {
   };
   if (!Array.isArray(settings.employees) || !settings.employees.length) settings.employees = defaults.employees;
   return settings;
+}
+
+function createCallDepartmentEmployees(department) {
+  return (department?.employees || []).map((employee) => ({
+    name: employee.name,
+    number: employee.number,
+    order: employee.order,
+    enabled: employee.enabled !== false,
+    timeout: sanitizePositiveInteger(employee.timeout, 15),
+  }));
+}
+
+function createCallDepartmentSettings(overrides = {}) {
+  const department = CALL_DEPARTMENTS.find((item) => item.name === overrides.departmentName);
+  const employees = Array.isArray(overrides.employees) && overrides.employees.length ? overrides.employees : createCallDepartmentEmployees(department);
+  return {
+    departmentName: "",
+    employees: [],
+    callMode: "department",
+    callOrder: "priority",
+    employeeTimeout: 15,
+    customerMessageType: "default",
+    employeeMessageEnabled: false,
+    queueEnabled: false,
+    callerNumberMode: "client",
+    startBeforeAnswer: true,
+    numbersOpen: true,
+    queueOpen: false,
+    technicalOpen: false,
+    openCallSelect: "",
+    ...overrides,
+    employees: employees.map((employee) => ({
+      name: employee.name,
+      number: employee.number || "—",
+      order: employee.order || "Одновременно",
+      enabled: employee.enabled !== false,
+      timeout: sanitizePositiveInteger(employee.timeout, 15),
+    })),
+    callMode: ["department", "override"].includes(overrides.callMode) ? overrides.callMode : "department",
+    callOrder: ["priority", "simultaneous", "queued"].includes(overrides.callOrder) ? overrides.callOrder : "priority",
+    customerMessageType: ["default", "custom", "speech"].includes(overrides.customerMessageType) ? overrides.customerMessageType : "default",
+    callerNumberMode: ["client", "company"].includes(overrides.callerNumberMode) ? overrides.callerNumberMode : "client",
+    employeeTimeout: sanitizePositiveInteger(overrides.employeeTimeout, 15),
+  };
+}
+
+function normalizeComparableCallDepartmentSettings(settings) {
+  const normalized = createCallDepartmentSettings(settings);
+  return {
+    departmentName: normalized.departmentName,
+    employees: normalized.employees.map((employee) => ({
+      name: employee.name,
+      number: employee.number,
+      order: employee.order,
+      enabled: employee.enabled,
+      timeout: employee.timeout,
+    })),
+    callMode: normalized.callMode,
+    callOrder: normalized.callOrder,
+    employeeTimeout: normalized.employeeTimeout,
+    customerMessageType: normalized.customerMessageType,
+    employeeMessageEnabled: Boolean(normalized.employeeMessageEnabled),
+    queueEnabled: Boolean(normalized.queueEnabled),
+    callerNumberMode: normalized.callerNumberMode,
+    startBeforeAnswer: Boolean(normalized.startBeforeAnswer),
+  };
 }
 
 function createSimpleTransferSettings(operationType, overrides = {}) {
@@ -7417,6 +8035,7 @@ function getConditionSettings(nodeItem) {
 function getNodeSettings(nodeItem) {
   if (isStartNode(nodeItem)) return getStartSettings(nodeItem);
   if (isFinishNode(nodeItem)) return {};
+  if (isCallDepartmentNode(nodeItem)) return createCallDepartmentSettings(nodeItem.settings?.callDepartment);
   if (isGroupTransferNode(nodeItem)) return getGroupTransferSettings(nodeItem);
   if (isInfoMessageNode(nodeItem)) return getInfoMessageSettings(nodeItem);
   if (isContactFormNode(nodeItem)) return getContactFormSettings(nodeItem);
@@ -7438,6 +8057,9 @@ function normalizeSettingsForNode(nodeItem, settings) {
   }
   if (isGroupTransferNode(nodeItem)) {
     return createGroupTransferSettings(settings);
+  }
+  if (isCallDepartmentNode(nodeItem)) {
+    return createCallDepartmentSettings(settings);
   }
   if (isInfoMessageNode(nodeItem)) {
     return createInfoMessageSettings(settings);
@@ -7528,6 +8150,10 @@ function saveNodeSettings(nodeItem, settings) {
     nodeItem.icon = catalog.finish.icon;
     return;
   }
+  if (isCallDepartmentNode(nodeItem)) {
+    saveCallDepartmentSettings(nodeItem, settings);
+    return;
+  }
   if (isSegmentNode(nodeItem)) {
     saveSegmentSettings(nodeItem, settings);
     return;
@@ -7583,6 +8209,12 @@ function saveStartSettings(nodeItem, settings) {
   applyStartTitle(nodeItem, normalized);
 }
 
+function saveCallDepartmentSettings(nodeItem, settings) {
+  nodeItem.settings = { ...(nodeItem.settings || {}), callDepartment: createCallDepartmentSettings(settings) };
+  applyCallDepartmentTitle(nodeItem, nodeItem.settings.callDepartment);
+  syncDynamicOutputEdges(nodeItem);
+}
+
 function saveSimpleTransferSettings(nodeItem, settings) {
   nodeItem.settings = { ...(nodeItem.settings || {}), simpleTransfer: createSimpleTransferSettings(nodeItem.operationType, settings) };
   applySimpleTransferTitle(nodeItem, nodeItem.settings.simpleTransfer);
@@ -7628,7 +8260,19 @@ function applyGroupTransferTitle(nodeItem, settings) {
   nodeItem.subtitle = settings.groupName ? `Ожидание ответа: ${formatTimeout(settings.responseTimeout, settings.timeoutUnit)}` : "Группа не выбрана";
 }
 
+function applyCallDepartmentTitle(nodeItem, settings) {
+  setAutoNodeTitle(nodeItem, settings.departmentName ? `На отдел: ${settings.departmentName}` : "Переадресация на отдел");
+  nodeItem.subtitle = settings.departmentName ? `Участвуют ${settings.employees.filter((employee) => employee.enabled).length} ${formatEmployeeCount(settings.employees.filter((employee) => employee.enabled).length)}` : "Отдел не выбран";
+}
+
 function applyStartTitle(nodeItem, settings = createStartSettings()) {
+  if (SECTION_CONFIG.id === "incoming-calls") {
+    setAutoNodeTitle(nodeItem, "Старт");
+    nodeItem.subtitle = "";
+    nodeItem.color = "var(--cmgui-color-special-1)";
+    nodeItem.icon = "call-start-20";
+    return;
+  }
   setAutoNodeTitle(nodeItem, "Входящее сообщение");
   nodeItem.subtitle = settings.channels.length ? `Каналы: ${settings.channels.join(", ")}` : "Каналы не выбраны";
 }
@@ -7639,6 +8283,10 @@ function setAutoNodeTitle(nodeItem, title) {
 
 function isGroupTransferNode(nodeItem) {
   return nodeItem?.kind === "transfer" && (!nodeItem.operationType || nodeItem.operationType === "group-transfer");
+}
+
+function isCallDepartmentNode(nodeItem) {
+  return nodeItem?.kind === "callTransferDepartment";
 }
 
 function isSimpleTransferNode(nodeItem) {
@@ -7682,15 +8330,16 @@ function isConfigurableTransferNode(nodeItem) {
 }
 
 function isConfigurableNode(nodeItem) {
-  return isStartNode(nodeItem) || isFinishNode(nodeItem) || isConfigurableTransferNode(nodeItem) || isInfoMessageNode(nodeItem) || isContactFormNode(nodeItem) || isMenuNode(nodeItem) || isScheduleNode(nodeItem) || isSegmentNode(nodeItem) || isConditionNode(nodeItem);
+  return (isStartNode(nodeItem) && SECTION_CONFIG.id === "chats") || isFinishNode(nodeItem) || isConfigurableTransferNode(nodeItem) || isCallDepartmentNode(nodeItem) || isInfoMessageNode(nodeItem) || isContactFormNode(nodeItem) || isMenuNode(nodeItem) || isScheduleNode(nodeItem) || isSegmentNode(nodeItem) || isConditionNode(nodeItem);
 }
 
 function isTransferWithFallbackNode(nodeItem) {
-  return isConfigurableTransferNode(nodeItem);
+  return isConfigurableTransferNode(nodeItem) || isCallDepartmentNode(nodeItem);
 }
 
 function settingsTitleForNode(nodeItem) {
   if (isStartNode(nodeItem)) return "Настройки сценария";
+  if (isCallDepartmentNode(nodeItem)) return nodeItem.customTitle ? nodeItem.title : "Отдел";
   return nodeItem.title || defaultSettingsTitleForNode(nodeItem);
 }
 
@@ -7909,7 +8558,7 @@ function isEditableEventTarget(target) {
 
 function openScenarioCreateModal() {
   const nameInput = document.querySelector("#scenarioNameInput");
-  nameInput.value = `Сценарий обработки чатов №${appState.scenarios.length + 1}`;
+  nameInput.value = `${SECTION_CONFIG.createName} №${appState.scenarios.length + 1}`;
   updateScenarioCreateNameState();
   document.querySelectorAll("#scenarioCreateChannelsDropdown input[name='channels']").forEach((input) => {
     input.checked = false;
@@ -7925,6 +8574,11 @@ function openScenarioCreateModal() {
   document.body.classList.add("is-scenario-create-open");
   document.querySelector("#scenarioCreateModal").setAttribute("aria-hidden", "false");
   nameInput.focus();
+}
+
+function requestScenarioCreateClose() {
+  if (isScenarioCreateDirty()) window.unsavedChanges.confirm(closeScenarioCreateModal);
+  else closeScenarioCreateModal();
 }
 
 function closeScenarioCreateModal() {
@@ -8158,6 +8812,7 @@ function createScenarioFromForm(event) {
   history = [];
   future = [];
   hasUnsavedScenarioChanges = false;
+  savedScenario = clone(scenarioItem);
   persistAppState();
   closeScenarioCreateModal();
   renderAppShell();
@@ -8183,17 +8838,14 @@ function openScenario(scenarioId) {
   history = [];
   future = [];
   hasUnsavedScenarioChanges = false;
+  savedScenario = clone(scenarioItem);
   persistAppState();
   renderAppShell();
   render();
   restoreViewport();
 }
 
-function showScenarioList(options = {}) {
-  if (!options.skipUnsavedConfirm && hasUnsavedScenarioChanges) {
-    requestScenarioList();
-    return;
-  }
+function showScenarioList() {
   syncCurrentScenario();
   appState.currentScenarioId = null;
   selectedId = null;
@@ -8388,6 +9040,7 @@ function saveState() {
     return;
   }
   persistState();
+  savedScenario = clone(getCurrentScenario() || null);
   hasUnsavedScenarioChanges = false;
   updateSaveButton();
 }
@@ -8450,7 +9103,7 @@ function loadAppState() {
       localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(demoState));
       return demoState;
     }
-    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    const legacyRaw = SECTION_CONFIG.id === "chats" ? localStorage.getItem(LEGACY_STORAGE_KEY) : null;
     if (legacyRaw) {
       const legacyBoard = normalizeLoadedState(JSON.parse(legacyRaw));
       const migratedScenario = createScenario({ name: "Сценарий обработки чатов №1", channels: ["Email", "Telegram"], board: legacyBoard });
@@ -8475,7 +9128,7 @@ function normalizeAppState(value) {
               ...(scenarioItem.settings || {}),
               start: createStartSettings({
                 ...(scenarioItem.settings?.start || {}),
-                name: scenarioItem.name || "Сценарий обработки чатов №1",
+                name: scenarioItem.name || `${SECTION_CONFIG.createName} №1`,
                 channels: Array.isArray(scenarioItem.channels) ? scenarioItem.channels : [],
               }),
               holding: normalizeLoadedHoldingSettings(scenarioItem.settings?.holding || {}),
@@ -8521,10 +9174,39 @@ function createInitialBoard(channels) {
 }
 
 function createDemoAppState() {
+  if (SECTION_CONFIG.id === "incoming-calls") return createIncomingCallDemoAppState();
   const scenarioItem = createDemoScenario();
   return {
     scenarios: [scenarioItem],
     currentScenarioId: scenarioItem.id,
+    demoSeeded: true,
+  };
+}
+
+function createIncomingCallDemoAppState() {
+  const rows = [
+    ["Входящий сценарий для IVR", "+7 (925) 320-37-96", 7],
+    ["ТЕСТ Входящий сценарий для IVR", "+7 (925) 233-10-19, +7 (925) 023-21-56", 10],
+    ["Тестовый Служба поддержки", "+7 (925) 252-14-78", 5],
+    ["Служба поддержки рабочее время", "+7 (925) 152-05-29, +7 (925) 152-77-58", 9],
+    ["Голосовая почта на админов", "—", 0],
+    ["Отдел продаж акции дополнительный сценарий", "+7 (925) 252-14-78, +7 (925) 023-19-57, +7 (925) 023-21-89", 5],
+    ["Отдел продаж основный сценарий", "74953205723", 0],
+    ["Выходные праздничные дни 31 дек - 9 янв", "—", 0],
+  ];
+  return {
+    scenarios: rows.map(([name, assignedNumbers, processed], index) => ({
+      id: `incoming-call-scenario-${index + 1}`,
+      name,
+      assignedNumbers,
+      processed,
+      channels: [],
+      settings: {},
+      board: createInitialBoard([]),
+      createdAt: Date.now() - index * 1000,
+      updatedAt: Date.now() - index * 1000,
+    })),
+    currentScenarioId: null,
     demoSeeded: true,
   };
 }
@@ -8537,7 +9219,13 @@ function createDemoScenario() {
 }
 
 function syncScenarioStartNode(scenarioItem) {
-  const startNode = scenarioItem?.board?.nodes?.find((nodeItem) => isStartNode(nodeItem));
+  if (!scenarioItem?.board) return;
+  scenarioItem.board.nodes = Array.isArray(scenarioItem.board.nodes) ? scenarioItem.board.nodes : [];
+  let startNode = scenarioItem.board.nodes.find((nodeItem) => isStartNode(nodeItem));
+  if (!startNode && SECTION_CONFIG.id === "incoming-calls") {
+    startNode = node("incoming", "start", 40, 348);
+    scenarioItem.board.nodes.unshift(startNode);
+  }
   if (!startNode) return;
   startNode.x = snapToDragGrid(startNode.x);
   startNode.y = snapToDragGrid(startNode.y);
@@ -8545,7 +9233,7 @@ function syncScenarioStartNode(scenarioItem) {
     startNode,
     createStartSettings({
       ...(scenarioItem.settings?.start || {}),
-      name: scenarioItem.name || "Сценарий обработки чатов №1",
+      name: scenarioItem.name || `${SECTION_CONFIG.createName} №1`,
       channels: Array.isArray(scenarioItem.channels) ? scenarioItem.channels : [],
     }),
   );
@@ -8574,6 +9262,10 @@ function normalizeLoadedState(loadedState) {
     if (normalizedNode.kind === "form" && !normalizedNode.operationType) {
       normalizedNode.operationType = CONTACT_FORM_OPERATION;
       normalizedNode.settings = { ...(normalizedNode.settings || {}), contactForm: createContactFormSettings(normalizedNode.settings?.contactForm) };
+    }
+    if (isCallDepartmentNode(normalizedNode)) {
+      normalizedNode.settings = { ...(normalizedNode.settings || {}), callDepartment: createCallDepartmentSettings(normalizedNode.settings?.callDepartment) };
+      applyCallDepartmentTitle(normalizedNode, normalizedNode.settings.callDepartment);
     }
     if (isScheduleNode(normalizedNode)) {
       normalizedNode.settings = { ...(normalizedNode.settings || {}), schedule: createScheduleSettings(normalizedNode.settings?.schedule) };
@@ -8686,6 +9378,10 @@ function updateHistoryButtons() {
 }
 
 function fitToContent() {
+  if (!state.nodes.length) {
+    svg.transition().duration(180).call(zoom.transform, d3.zoomIdentity);
+    return;
+  }
   const bounds = {
     minX: Math.min(...state.nodes.map((d) => d.x)),
     minY: Math.min(...state.nodes.map((d) => d.y)),

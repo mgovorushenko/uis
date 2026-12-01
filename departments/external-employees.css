@@ -1,0 +1,65 @@
+.employees-page .department-tabs {
+  margin-bottom: 0;
+}
+
+.employees-search {
+  width: min(340px, 100%);
+  margin: 16px 0;
+}
+
+.employees-table {
+  border-radius: var(--cmgui-border-radius-large, 12px);
+  overflow: hidden;
+  background: var(--cmgui-color-bg-main-white, #fff);
+}
+
+.employees-table .cmgui-table-header-cell,
+.employees-table .cmgui-table-body-cell {
+  padding-inline: 12px;
+}
+
+.employees-pbx {
+  color: var(--cmgui-color-text-link, #55b4ff);
+}
+
+.employees-empty {
+  min-height: max(300px, calc(100dvh - 156px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  text-align: center;
+}
+
+.employees-empty p {
+  max-width: 622px;
+  margin: 0;
+}
+
+.employees-empty-art {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  flex: none;
+}
+
+.employees-empty-art img {
+  position: absolute;
+}
+
+.employees-art-lines {
+  left: 24px;
+  top: 61px;
+}
+
+.employees-art-current {
+  left: 10.6px;
+  top: 16.5px;
+}
+
+.employees-art-other {
+  left: 88.6px;
+  top: 112.5px;
+}

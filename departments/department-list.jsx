@@ -10,6 +10,17 @@ const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
 const addIcon = <Icon component="Add20"/>;
 const downloadLabel = 'Скачать список отделов с сотрудниками и их номерами';
 
+export function DirectoryRowActions({name, onEdit, onDelete}) {
+  return <div className="department-row-actions">
+    <button type="button" className="department-table-action" title="Редактировать" aria-label={`Редактировать ${name}`} onClick={onEdit}>
+      <Icon component="Settings20"/>
+    </button>
+    <button type="button" className="department-table-action" title="Удалить" aria-label={`Удалить ${name}`} onClick={onDelete}>
+      <Icon component="Delete20"/>
+    </button>
+  </div>;
+}
+
 function csvCell(value) {
   const text = String(value ?? '');
   const safe = /^[\t\r\n=+@-]/.test(text.trimStart()) ? "'" + text : text;
@@ -198,16 +209,7 @@ export default function DepartmentList({
     {
       key: 'actions', width: 72, fixed: 'right',
       onHeaderCell: () => ({'aria-label': 'Действия'}),
-      render: (_, row) => (
-        <div className="department-row-actions">
-          <button type="button" className="department-table-action" title="Редактировать" aria-label={`Редактировать ${row.name}`} onClick={() => onEdit(row)}>
-            <Icon component="Settings20"/>
-          </button>
-          <button type="button" className="department-table-action" title="Удалить" aria-label={`Удалить ${row.name}`} onClick={() => setDeletingId(row.id)}>
-            <Icon component="Delete20"/>
-          </button>
-        </div>
-      ),
+      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => onEdit(row)} onDelete={() => setDeletingId(row.id)}/>,
     },
   ];
 
@@ -237,7 +239,7 @@ export default function DepartmentList({
       ) : (
         <>
           <div className="department-list-toolbar">
-            <div className={`department-search${group?' department-group-search':''}`}>
+            <div className="department-search">
               <TextField id="department-list-search" placeholder="Найти" width="100%" clearable
                 prefix={<img width="20" height="20" src="../assets/icons/search_20.svg" alt=""/>}
                 value={query} onChange={event => updateFilter(setQuery, event.target.value)}

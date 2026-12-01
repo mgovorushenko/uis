@@ -1,5 +1,5 @@
 .department-page.department-list-page {
-  width: calc(100% - 220px);
+  width: calc(100% - var(--department-nav-width));
   padding-bottom: 16px;
 }
 
@@ -63,9 +63,13 @@
 }
 
 .department-search {
-  width: 392px;
+  width: 340px;
   min-width: 0;
   gap: 8px;
+}
+
+.department-search:has(> button) {
+  width: 392px;
 }
 
 .department-search .cmgui-button {
@@ -169,12 +173,6 @@
   margin: 0;
 }
 
-@media (max-width: 950px) {
-  .department-page.department-list-page {
-    width: calc(100% - 56px);
-  }
-}
-
 @media (max-width: 580px) {
   .department-list-title h1 {
     font-size: 22px;
@@ -192,7 +190,7 @@
     flex-direction: column;
   }
 
-  .department-search {
+  .department-search, .department-search:has(> button) {
     width: 100%;
   }
 }

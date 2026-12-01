@@ -1,0 +1,156 @@
+.department-routing.controls {
+ display: flex;
+ column-gap: 8px;
+ row-gap: 8px;
+}
+
+.department-routing > :is(.cmgui-select-container, .cmgui-text-field) {
+ flex-shrink: 0;
+ max-width: 100%;
+}
+
+.dialing-preview {
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ flex: 1 0 292px;
+ min-width: 0;
+ max-width: 100%;
+ height: 44px;
+ padding: 0 20px;
+ border-radius: var(--cmgui-border-radius-large, 12px);
+ background: var(--cmgui-color-bg-main-gray-light, #f2f2f2);
+ color: var(--cmgui-color-icon-primary, #3d3d3d);
+}
+
+.dialing-preview :is(.dialing-sequence, .dialing-pairs) {
+ display: flex;
+ align-items: center;
+ width: 100%;
+}
+
+.dialing-preview svg {
+ flex: none;
+}
+
+.dialing-line {
+ position: relative;
+ flex: 1 1 auto;
+ min-width: 8px;
+ height: 0;
+ border-top: 1px solid currentColor;
+}
+
+.dialing-line[data-arrow="true"]::after {
+ content: "";
+ position: absolute;
+ top: -3px;
+ right: 1px;
+ width: 5px;
+ height: 5px;
+ border-top: 1px solid currentColor;
+ border-right: 1px solid currentColor;
+ transform: rotate(45deg);
+}
+
+.dialing-line[data-dashed="true"] {
+ border-top-style: dashed;
+ color: var(--cmgui-color-icon-secondary, #8f8f8f);
+}
+
+.dialing-sequence {
+ gap: 20px;
+}
+
+.dialing-sequence-priority {
+ gap: 8px;
+}
+
+.dialing-sequence-balanced {
+ justify-content: center;
+}
+
+.dialing-balance {
+ display: flex;
+ align-items: center;
+ flex: 0 1 84px;
+ gap: 2px;
+}
+
+.dialing-recipients,
+.dialing-pair {
+ display: flex;
+ align-items: center;
+ gap: 16px;
+}
+
+.dialing-recipients-fan {
+ gap: 12px;
+}
+
+.dialing-pairs {
+ gap: 16px;
+}
+
+.dialing-pairs-queue {
+ max-width: 224px;
+ gap: 16px;
+}
+
+.dialing-pair {
+ gap: 8px;
+ flex: 1;
+}
+
+.dialing-percentage {
+ padding: 0 4px;
+ border-radius: 12px;
+ background: var(--cmgui-color-bg-main-gray, #ededed);
+ font-size: 11px;
+ line-height: 16px;
+ white-space: nowrap;
+}
+
+.picker-person .picker-license-icons {
+ display: flex;
+ gap: 4px;
+ height: 16px;
+ align-items: center;
+ color: var(--cmgui-color-icon-secondary, #8f8f8f);
+}
+
+.picker-license-icon {
+ display: flex;
+ flex: 0 0 16px;
+ width: 16px;
+ height: 16px;
+ justify-content: center;
+ align-items: center;
+}
+
+.picker-license-icon svg {
+ flex: none;
+}
+
+.picker-license-icon.is-headset svg {
+ transform: scale(.8);
+}
+
+@media (max-width: 550px) {
+ .dialing-preview {
+  padding-inline: 12px;
+ }
+
+ .dialing-sequence,
+ .dialing-pairs-queue {
+  gap: 10px;
+ }
+
+ .dialing-recipients {
+  gap: 8px;
+ }
+
+ .dialing-pair {
+  gap: 4px;
+ }
+}

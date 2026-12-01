@@ -1,0 +1,149 @@
+import React, {useState} from 'react';
+import {Button, Modal, Tab, Table, Tabs, Tag, TextField, Typography} from '@comagic/ui';
+import {Choice, Hint, formatHint, ico} from './form-controls.jsx';
+import {DirectoryRowActions} from './department-list.jsx';
+import PrototypeSidebar from './prototype-sidebar.jsx';
+import ExternalPbxForm, {IconButton, pbxIcon} from './external-pbx-form.jsx';
+import {connectionMethods, loadPbx, makePbx, storePbx} from './external-pbx-data.js';
+import './external-pbx.css';
+
+const connectLabel = 'Подключить стороннюю АТС';
+const statuses = {registered: 'Зарегистрирована', unregistered: 'Не зарегистрирована', unknown: 'Статус неизвестен'};
+const tagColors = ['color1', 'color2', 'color3'];
+const localIcon = name => <img src={'./assets/' + name + '_20.svg'} alt=""/>;
+const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
+const visibleRanges = row => row.method === 'SIP-URI' ? '' : row.employees.map(item => item.number).join(', ');
+const normalizeSearch = value => value.trim().toLocaleLowerCase('ru');
+
+export default function ExternalPbx() {
+  const [rows, setRows] = useState(loadPbx);
+  const [form, setForm] = useState(null);
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [sortOrder, setSortOrder] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [selection, setSelection] = useState([]);
+  const [remove, setRemove] = useState([]);
+  const [toast, setToast] = useState('');
+
+  function changeFilter(setter, value) {
+    setter(value);
+    setSelection([]);
+    setPage(1);
+  }
+
+  function openForm(row) {
+    setToast('');
+    setForm(row ?? makePbx('app121987-' + crypto.randomUUID().slice(0, 8)));
+    window.scrollTo(0, 0);
+  }
+
+  function closeForm() {
+    setForm(null);
+    window.scrollTo(0, 0);
+  }
+
+  function persist(next, message) {
+    try {
+      storePbx(next);
+      setRows(next);
+      setToast(message);
+      return true;
+    } catch {
+      setToast('Не удалось сохранить изменения');
+      return false;
+    }
+  }
+
+  function save(row) {
+    const next = form.id ? rows.map(item => item.id === row.id ? row : item) : [...rows, row];
+    if (persist(next, 'Внешняя АТС «' + row.name + '» ' + (form.id ? 'обновлена' : 'добавлена'))) closeForm();
+  }
+
+  function deleteRows() {
+    const next = rows.filter(item => !remove.includes(item.id));
+    if (persist(next, remove.length > 1 ? 'Связи со сторонними АТС удалены' : 'Связь со сторонней АТС удалена')) {
+      setSelection(current => current.filter(id => !remove.includes(id)));
+      setRemove([]);
+    }
+  }
+
+  const search = normalizeSearch(query);
+  const filtered = rows.filter(row => normalizeSearch(row.name).includes(search) && (!type || row.method === type));
+  if (sortOrder) {
+    const direction = sortOrder === 'asc' ? 1 : -1;
+    filtered.sort((first, second) => {
+      const a = visibleRanges(first);
+      const b = visibleRanges(second);
+      if (!a || !b) return Number(!a) - Number(!b);
+      return direction * collator.compare(a, b);
+    });
+  }
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+
+  const columns = [
+    {title: <span className="pbx-visually-hidden">Статус</span>, key: 'status', dataIndex: 'status', width: 44,
+      render: status => <Hint text={statuses[status]}><span className="pbx-status" role="img" aria-label={statuses[status]} tabIndex={0}>{localIcon(status)}</span></Hint>},
+    {title: 'Название АТС', key: 'name', dataIndex: 'name', width: '30%',
+      render: (name, row) => <button className="pbx-row-link" type="button" onClick={() => openForm(row)}>{name}</button>},
+    {title: <>Тип<br/>подключения</>, key: 'method', dataIndex: 'method', width: 120,
+      render: method => <Tag className="pbx-method" color={tagColors[connectionMethods.indexOf(method)]}>{method}</Tag>},
+    {title: <>Внутренний<br/>номер</>, key: 'extension', dataIndex: 'extension', width: 120, render: extension => extension || '–'},
+    {title: 'Диапазоны и внутренние номера', key: 'employees', dataIndex: 'employees', sorter: true, sortOrder,
+      render: (_, row) => visibleRanges(row) || '–'},
+    {key: 'actions', width: 72, fixed: 'right', onHeaderCell: () => ({'aria-label': 'Действия'}),
+      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => openForm(row)} onDelete={() => setRemove([row.id])}/>},
+  ];
+  const connectButton = <Button prefix={localIcon('connect-add')} onClick={() => openForm()}>{connectLabel}</Button>;
+
+  return <>
+    <PrototypeSidebar/>
+    {form ? <ExternalPbxForm initial={form} onClose={closeForm} onSave={save} notify={setToast}/> :
+    <main className="department-page department-list-page pbx-page">
+      <header><h1>Внешние АТС</h1></header>
+      <Tabs className="department-tabs" current={1} contentPadding={false}>
+        <Tab title="Другие АТС UIS" disabled/>
+        <Tab title="Сторонние АТС"/>
+      </Tabs>
+      {rows.length ? <>
+        <div className="pbx-toolbar">
+          <div className="pbx-filters">
+            <TextField id="pbx-search" placeholder="Найти АТС" width={340} prefix={pbxIcon('search_20')}
+              value={query} clearable onClear={() => changeFilter(setQuery, '')} onChange={event => changeFilter(setQuery, event.target.value)}/>
+            <Choice placeholder="Тип подключения" width={240} value={type} onChange={value => changeFilter(setType, value)} options={connectionMethods}/>
+          </div>
+          {connectButton}
+        </div>
+        {selection.length > 0 && <div className="pbx-toolbar">
+          <Typography>Выбрано: {selection.length}</Typography>
+          <Button theme="secondary" type="outline" onClick={() => setRemove(selection)}>Удалить выбранные</Button>
+        </div>}
+        <div className="pbx-table">
+          <Table data={filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)} columns={columns}
+            rowKey="id" isBgWhite isFixedRowHeight showSelectAll noData="Ничего не найдено"
+            onSortChange={(_, order) => {setSortOrder(order); setPage(1);}}
+            rowSelection={{selectedRowKeys: selection, onChange: setSelection}}
+            paginationConfig={{current: currentPage, pageSize, total: filtered.length, showGoToPage: true}}
+            onPaginationChange={(nextPage, nextSize) => {setPage(nextPage); setPageSize(nextSize);}}/>
+        </div>
+      </> : <div className="department-list-empty pbx-empty">
+        <img src="./assets/external-pbx-200.svg" width="200" height="200" alt=""/>
+        <Typography>{formatHint('Подключите стороннюю АТС, чтобы направлять в неё звонки и принимать запросы на исходящие вызовы')}</Typography>
+        {connectButton}
+      </div>}
+    </main>}
+    <Modal visible={remove.length > 0} title={remove.length > 1 ? 'Удаление связей со сторонними АТС' : 'Удаление связи со сторонней АТС'}
+      width={420} onCancel={() => setRemove([])} onOk={deleteRows} okText="Удалить" cancelText="Отменить"
+      okButtonProps={{theme: 'error', size: 'medium'}}>
+      <Typography>{remove.length > 1
+        ? formatHint('Удалить связи с выбранными сторонними АТС?')
+        : formatHint('Удалить связь со сторонней АТС «' + (rows.find(row => row.id === remove[0])?.name ?? '') + '»?')}</Typography>
+    </Modal>
+    {toast && <div className="department-toast pbx-toast" role="status">
+      {!toast.startsWith('Не удалось') && <span className="pbx-toast-icon">{localIcon('checked')}</span>}
+      {toast}
+      <IconButton size="extrasmall" type="ghost" label="Закрыть уведомление" icon={ico('cancel_20')} onClick={() => setToast('')}/>
+    </div>}
+  </>;
+}

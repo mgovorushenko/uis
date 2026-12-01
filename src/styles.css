@@ -579,6 +579,29 @@ body.is-scenario-list .holding-settings-sidebar {
   width: 100px;
 }
 
+body.is-incoming-calls .scenario-list-table th:nth-child(1) {
+  width: 41%;
+}
+
+body.is-incoming-calls .scenario-list-table th:nth-child(2) {
+  width: 35%;
+}
+
+body.is-incoming-calls .scenario-list-table th:nth-child(3) {
+  width: 13%;
+}
+
+body.is-incoming-calls .scenario-list-table th:nth-child(4) {
+  width: 11%;
+  min-width: 102px;
+}
+
+.scenario-processed-header .ds-icon {
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: -3px;
+}
+
 .scenario-list-table th:last-child,
 .scenario-list-table td:last-child {
   border-right: 0;
@@ -659,6 +682,40 @@ body.is-scenario-list .holding-settings-sidebar {
   display: none;
 }
 
+body.is-incoming-calls .scenario-table-footer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 14px 12px 8px;
+  border-radius: 0 0 var(--cmgui-border-radius-large) var(--cmgui-border-radius-large);
+  background: var(--cmgui-color-bg-main-white);
+}
+
+body.is-incoming-calls .scenario-list-table {
+  border-radius: var(--cmgui-border-radius-large) var(--cmgui-border-radius-large) 0 0;
+}
+
+body.is-incoming-calls .scenario-table-footer::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--cmgui-color-border-secondary);
+  content: "";
+}
+
+body.is-incoming-calls .scenario-table-footer::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 23%;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--cmgui-color-border-primary);
+  content: "";
+}
+
 .scenario-table-pages,
 .scenario-table-size {
   display: flex;
@@ -697,6 +754,16 @@ body.is-scenario-list .holding-settings-sidebar {
 
 .scenario-page-button:last-child .cmgui-icon {
   transform: rotate(180deg);
+}
+
+body.is-incoming-calls #holdingMessagesButton,
+body.is-incoming-calls #inactiveScheduleCollapseButton,
+body.is-incoming-calls #inactiveScheduleFilterButton,
+body.is-incoming-calls #scenarioSettingsButton,
+body.is-incoming-calls .scenario-create-channel-select,
+body.is-incoming-calls #scenarioCreateFinishToggle,
+body.is-incoming-calls #scenarioCreateFinishSettings {
+  display: none !important;
 }
 
 .scenario-page-button.is-disabled {
@@ -1910,9 +1977,179 @@ body.is-node-settings-open .node-settings-backdrop {
   width: 740px;
 }
 
+.node-settings-sidebar.is-call-department {
+  width: 546px;
+  max-width: 100vw;
+}
+
 body.is-node-settings-open .node-settings-sidebar {
   pointer-events: auto;
   opacity: 1;
+}
+
+.department-picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+body.is-department-picker-open .department-picker-overlay {
+  display: flex;
+}
+
+.department-picker-modal {
+  width: min(800px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--cmgui-border-radius-large);
+  background: var(--cmgui-color-bg-main-white);
+  box-shadow: var(--cmgui-shadow-large);
+}
+
+.department-picker-header {
+  position: relative;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  padding: 20px;
+}
+
+.department-picker-header h2 {
+  margin: 0;
+  color: var(--cmgui-color-text-primary);
+  font: var(--cmgui-font-title-overlay);
+}
+
+.department-picker-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cmgui-border-radius-button);
+  background: transparent;
+  color: var(--cmgui-color-icon-primary);
+  cursor: pointer;
+}
+
+.department-picker-body {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  padding: 0 20px;
+}
+
+.department-picker-list-panel {
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  border-radius: var(--cmgui-border-radius-large);
+  background: var(--cmgui-color-bg-main-gray-light);
+}
+
+.department-picker-search {
+  margin-bottom: 16px;
+}
+
+.department-picker-search .cmgui-text-field-wrapper {
+  height: 44px;
+}
+
+.department-picker-search .cmgui-icon {
+  flex: 0 0 20px;
+  color: var(--cmgui-color-icon-secondary);
+}
+
+.department-picker-list {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.department-picker-list-item,
+.department-picker-create {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--cmgui-border-radius-large);
+  background: transparent;
+  color: var(--cmgui-color-text-primary);
+  font: var(--cmgui-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.department-picker-list-item:hover,
+.department-picker-list-item.is-selected {
+  background: var(--cmgui-color-bg-main-gray);
+}
+
+.department-picker-create {
+  justify-content: flex-start;
+  margin-top: 8px;
+  padding: 0;
+}
+
+.department-picker-create .cmgui-icon {
+  flex: 0 0 20px;
+}
+
+.department-picker-employees {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 0 12px 20px;
+}
+
+.department-picker-employee {
+  min-height: 57px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--cmgui-color-border-primary);
+  color: var(--cmgui-color-text-primary);
+  font: var(--cmgui-font-body);
+}
+
+.department-picker-order,
+.call-department-row-order {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 20px;
+  border-radius: 50%;
+  background: var(--cmgui-color-bg-main-gray);
+  color: var(--cmgui-color-text-primary);
+  font: var(--cmgui-font-caption);
+}
+
+.department-picker-empty {
+  padding: 12px 16px;
+  color: var(--cmgui-color-text-secondary);
+  font: var(--cmgui-font-body);
+}
+
+.department-picker-footer {
+  display: flex;
+  gap: 8px;
+  padding: 20px;
 }
 
 .holding-settings-backdrop {
@@ -2018,6 +2255,278 @@ body.is-holding-settings-open .holding-settings-sidebar {
   border-radius: var(--cmgui-border-radius-large);
   background: var(--cmgui-color-bg-main-white);
   transition: border-color 120ms ease;
+}
+
+.is-call-department-settings .node-settings-body {
+  padding-bottom: 20px;
+}
+
+.is-call-department-settings .node-settings-title-edit,
+.is-call-department-settings .node-settings-title-edit:focus-visible {
+  opacity: 1;
+}
+
+.call-department-voice {
+  display: grid;
+  gap: 12px;
+  font: var(--cmgui-font-body);
+}
+
+.call-department-voice .call-department-audio-card {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.call-department-voice .call-department-audio-icon {
+  width: 60px;
+  height: 60px;
+  flex-basis: 60px;
+}
+
+.call-department-voice .call-department-audio-card strong,
+.call-department-voice .call-department-audio-card small {
+  font: var(--cmgui-font-body);
+}
+
+.call-department-select .distribution-select,
+.call-department-routing-row .distribution-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.call-department-select.is-error .cmgui-select-field {
+  border-color: var(--cmgui-color-border-error);
+}
+
+.call-department-routing-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.call-department-routing-row .cmgui-select-field:disabled,
+.call-department-routing-row .cmgui-select-field:disabled .cmgui-select-label {
+  background: var(--cmgui-color-bg-main-gray-light);
+}
+
+.call-department-routing-row .cmgui-select-field:disabled {
+  border-color: var(--cmgui-color-border-primary);
+  cursor: default;
+}
+
+.call-department-numbers {
+  align-self: flex-end;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cmgui-color-icon-accent);
+  font: var(--cmgui-font-body-button);
+  cursor: pointer;
+}
+
+.call-department-numbers:hover {
+  text-decoration: underline;
+}
+
+.call-department-table {
+  max-height: 305px;
+  flex-shrink: 0;
+  overflow: auto;
+  border: 1px solid var(--cmgui-color-border-secondary);
+  border-radius: var(--cmgui-border-radius-large);
+}
+
+.call-department-table.is-inherited {
+  background: var(--cmgui-color-bg-main-gray-light);
+}
+
+.call-department-table-row {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1.6fr) minmax(0, 1fr);
+  min-height: 44px;
+  border-bottom: 1px solid var(--cmgui-color-border-secondary);
+}
+
+.call-department-table-row:last-child {
+  border-bottom: 0;
+}
+
+.call-department-table-row.is-header {
+  min-height: 84px;
+  font: var(--cmgui-font-body-strong);
+}
+
+.call-department-table-row > span {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-right: 1px solid var(--cmgui-color-border-secondary);
+  color: var(--cmgui-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.call-department-table-row.is-header > span {
+  align-items: flex-start;
+  padding-top: 12px;
+}
+
+.call-department-table-row > span:last-child {
+  border-right: 0;
+}
+
+.call-department-table-row > span:first-child {
+  justify-content: center;
+  gap: 8px;
+}
+
+.call-department-table-row[draggable="true"] > span:first-child {
+  cursor: grab;
+}
+
+.call-department-table-row.is-dragging {
+  opacity: 0.55;
+}
+
+.call-department-table-row.is-drop-target {
+  box-shadow: inset 0 2px 0 var(--cmgui-color-bg-accent);
+}
+
+.call-department-employee-message {
+  padding: 15px 20px;
+}
+
+.call-department-switch-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.call-department-switch-control .cmgui-switcher {
+  flex: 0 0 48px;
+}
+
+.call-department-switch-control:disabled {
+  color: var(--cmgui-color-text-secondary);
+  cursor: default;
+}
+
+.call-department-switch-control:disabled .cmgui-switcher {
+  opacity: 0.6;
+}
+
+.call-department-switch-row,
+.call-department-radio-row,
+.call-department-audio-card {
+  display: flex;
+  align-items: center;
+}
+
+.call-department-accordion .node-settings-card-head {
+  cursor: pointer;
+}
+
+.call-department-radio-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.call-department-radio-column {
+  display: grid;
+  gap: 4px;
+}
+
+.call-department-audio-card {
+  width: min(392px, 100%);
+  min-height: 92px;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--cmgui-color-border-primary);
+  border-radius: var(--cmgui-border-radius-large);
+}
+
+.call-department-audio-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  border-radius: var(--cmgui-border-radius-medium);
+  background: var(--cmgui-color-bg-main-gray-light);
+  color: var(--cmgui-color-icon-secondary);
+}
+
+.call-department-audio-card > span:nth-child(2) {
+  min-width: 0;
+  display: grid;
+  flex: 1 1 auto;
+  gap: 4px;
+}
+
+.call-department-audio-card strong {
+  font: var(--cmgui-font-body-strong);
+}
+
+.call-department-audio-card small {
+  color: var(--cmgui-color-text-secondary);
+  font: var(--cmgui-font-caption);
+}
+
+.call-department-audio-card button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--cmgui-color-border-primary);
+  border-radius: 50%;
+  background: var(--cmgui-color-bg-main-white);
+  color: var(--cmgui-color-icon-primary);
+  cursor: pointer;
+}
+
+.call-department-audio-card button.is-playing {
+  border-color: var(--cmgui-color-bg-accent);
+  color: var(--cmgui-color-icon-accent);
+}
+
+.call-department-switch-row {
+  gap: 12px;
+  color: var(--cmgui-color-text-primary);
+  font: var(--cmgui-font-body);
+}
+
+.call-department-switch-row > .cmgui-icon {
+  color: var(--cmgui-color-icon-secondary);
+}
+
+.call-department-technical-label {
+  color: var(--cmgui-color-text-primary);
+  font: var(--cmgui-font-body);
+}
+
+@media (max-width: 860px) {
+  .department-picker-body {
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+
+  .department-picker-list-panel {
+    min-height: 320px;
+  }
+
+  .department-picker-employees {
+    padding-top: 12px;
+    padding-left: 0;
+  }
+
 }
 
 .holding-settings-body {
@@ -3358,91 +3867,6 @@ body.is-holding-settings-open .holding-settings-sidebar {
 
 .cmgui-modal * {
   box-sizing: border-box;
-}
-
-.cmgui-modal-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  overflow: auto;
-  padding: 20px;
-  background-color: rgba(0, 0, 0, 0.6);
-  opacity: 0;
-  transition: opacity 100ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-body.is-settings-close-confirm-open .node-settings-confirm-modal .cmgui-modal-mask {
-  display: flex;
-  opacity: 1;
-}
-
-.cmgui-modal-content {
-  position: relative;
-  width: 420px;
-  min-width: 260px;
-  max-width: calc(100vw - 40px);
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--cmgui-border-radius-large);
-  background-color: var(--cmgui-color-bg-main-white);
-  filter: drop-shadow(var(--cmgui-shadow-large));
-  transform: translateY(0);
-}
-
-.cmgui-modal-header {
-  position: relative;
-  min-height: 40px;
-  flex-shrink: 0;
-  padding: var(--cmgui-spacing-5);
-  color: var(--cmgui-color-icon-primary);
-}
-
-.cmgui-modal-header-title {
-  margin: 0;
-  color: var(--cmgui-color-text-primary);
-  font: var(--cmgui-font-title-overlay);
-}
-
-.cmgui-modal-header-close-x {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--cmgui-color-icon-primary);
-  cursor: pointer;
-}
-
-.cmgui-modal-header-close-x:hover {
-  color: var(--cmgui-color-icon-secondary);
-}
-
-.cmgui-modal-main {
-  flex: 1;
-  margin: 0 var(--cmgui-spacing-5);
-}
-
-.cmgui-modal-main p {
-  margin: 0;
-  color: var(--cmgui-color-text-primary);
-  font: var(--cmgui-font-body);
-}
-
-.cmgui-modal-footer {
-  min-height: 88px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  column-gap: var(--cmgui-spacing-2);
-  padding: var(--cmgui-spacing-5);
-  text-align: start;
 }
 
 .scenario-create-modal {

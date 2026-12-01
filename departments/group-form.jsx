@@ -1,6 +1,7 @@
 import React, {useRef, useState} from 'react';
 import {Button, Checkbox, Modal, TextField, Typography} from '@comagic/ui';
 import {Choice, DialLimitCounter, Hint as Tooltip, Notice, NumberCounter, PercentCounter, equalShares, formatHint, ico} from './form-controls.jsx';
+import DialingPreview from './dialing-preview.jsx';
 import './group-form.css';
 
 const modes = [
@@ -293,8 +294,9 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
     <section className="card group-number-card">
       <h2>Список номеров</h2>
       {!!rows.length&&<>
-        <div className="controls">
+        <div className="controls department-routing">
           <Choice label="Порядок дозвона" value={form.mode} onChange={value=>update('mode',value)} options={modes} required/>
+          <DialingPreview mode={form.mode}/>
         </div>
         <Notice>{modeDescription(form)}</Notice>
         {limitsConcurrency&&<div className={`controls capacity group-dial-capacity ${fan?'has-interval':'is-simultaneous'}`}>

@@ -1,8 +1,16 @@
 import React from 'react';
 import {Select, List, Tooltip} from '@comagic/ui';
 
-export const ico=(name)=> <img alt="" src={'./assets/'+name+'.svg'}/>;
-export function Choice({label,value,onChange,options,width=340,disabled=false,placeholder,required=false}) {return <Select label={label} placeholder={placeholder||label} value={value||undefined} onChange={v=>onChange(v??'')} width={width} disabled={disabled} clearable={!required} autoSorting={false} required={false}>{options.map(o=><List.Option key={typeof o==='string'?o:o.value} value={typeof o==='string'?o:o.value}>{typeof o==='string'?o:o.label}</List.Option>)}</Select>;}
+export const ico=(name)=> <img alt="" src={'../departments/assets/'+name+'.svg'}/>;
+export function Choice({label,value,onChange,options,width=340,disabled=false,placeholder,required=false}) {
+ return <Select label={label} placeholder={placeholder||label} value={value||undefined} onChange={v=>onChange(v??'')}
+  width={width} disabled={disabled} clearable={!required} autoSorting={false} required={false}>
+  {options.map(option=>{
+   const {value, label, disabled} = typeof option === 'string' ? {value:option, label:option} : option;
+   return <List.Option key={value} value={value} disabled={disabled}>{label}</List.Option>;
+  })}
+ </Select>;
+}
 export function formatHint(text) {
  return typeof text==='string'
   ? text.replace(/(?<![\p{L}\p{N}_-])(из-за|из-под|без|в|во|для|до|за|из|к|ко|между|на|над|о|об|обо|от|перед|по|под|при|про|с|со|у|через|а|и|или|но|не|ни)[ \t]+(?=\S)/giu,'$1\u00a0')
