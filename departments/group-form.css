@@ -1,0 +1,135 @@
+.group-main-fields > .cmgui-text-field {
+  max-width: 100%;
+}
+
+.group-number-card > .controls:first-of-type {
+  margin-top: 0;
+}
+
+.group-number-card > .notice {
+  margin-top: 12px;
+}
+
+.group-dial-capacity {
+  flex-wrap: wrap;
+}
+
+.group-dial-capacity .capacity-label {
+  white-space: normal;
+}
+
+.group-dial-capacity .capacity-limit {
+  max-width: 100%;
+}
+
+.group-dial-capacity .capacity-warning {
+  white-space: normal;
+  line-height: 16px;
+}
+
+@media (min-width: 760px) {
+  .group-dial-capacity.has-interval {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .group-dial-capacity.is-simultaneous {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .group-dial-capacity.is-simultaneous .capacity-label {
+    white-space: nowrap;
+  }
+
+  .group-dial-capacity.is-simultaneous .capacity-warning {
+    text-wrap: balance;
+  }
+}
+
+.group-numbers-table th {
+  height: 44px;
+  vertical-align: middle;
+}
+
+.group-number-duration {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.group-number-owner,
+.group-number-option {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 12px;
+}
+
+.group-number-owner:hover,
+.group-number-option:hover {
+  background: var(--cmgui-color-bg-main-gray, #ededed);
+}
+
+.group-number-owner {
+  gap: 6px;
+}
+
+.group-number-option {
+  padding-inline-start: 38px;
+}
+
+.group-number-option.picker-person:not(.is-flat) {
+  padding-inline-start: 38px;
+}
+
+.group-number-picker .picker-source {
+  position: relative;
+}
+
+.group-number-picker .group-picker-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.group-number-expand {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  flex: none;
+  cursor: pointer;
+  border: 1px solid #d6d6d6;
+  border-radius: 4px;
+  background: white;
+}
+
+.group-number-expand img {
+  width: 14px;
+  height: 14px;
+}
+
+.group-number-selected {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-number-selected small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.department-group-search {
+  width: 340px;
+}

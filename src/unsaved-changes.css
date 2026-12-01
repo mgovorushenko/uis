@@ -1,0 +1,87 @@
+.unsaved-changes {
+  box-sizing: border-box;
+  width: 380px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--cmgui-border-radius-large, 12px);
+  background: var(--cmgui-color-bg-main-white, #fff);
+  color: var(--cmgui-color-text-primary, #3d3d3d);
+  box-shadow: var(--cmgui-shadow-large, 0 8px 28px rgb(0 0 0 / 16%));
+  font: 400 14px/20px Roboto, "UIS Roboto", Arial, sans-serif;
+}
+
+.unsaved-changes::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.unsaved-changes .unsaved-changes-header {
+  position: relative;
+  padding: 20px 36px 20px 20px;
+}
+
+.unsaved-changes #unsaved-changes-title {
+  margin: 0;
+  font: 500 20px/28px Roboto, "UIS Roboto", Arial, sans-serif;
+}
+
+.unsaved-changes #unsaved-changes-message {
+  margin: 0;
+  padding: 0 20px;
+}
+
+.unsaved-changes button {
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.unsaved-changes .unsaved-changes-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+
+.unsaved-changes .unsaved-changes-close:hover {
+  background: var(--cmgui-color-bg-main-gray-light, #f2f2f2);
+}
+
+.unsaved-changes .unsaved-changes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 20px;
+}
+
+.unsaved-changes .unsaved-changes-actions button {
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--cmgui-color-border-button-outline-secondary, #d6d6d6);
+  border-radius: var(--cmgui-border-radius-button, 50px);
+  background: transparent;
+}
+
+.unsaved-changes .unsaved-changes-actions button:hover {
+  background: var(--cmgui-color-bg-button-outline-secondary-hover, rgb(61 61 61 / 7%));
+}
+
+.unsaved-changes .unsaved-changes-actions button[value="discard"] {
+  border-color: transparent;
+  background: var(--cmgui-color-bg-button-error, #e03c00);
+  color: var(--cmgui-color-text-invert, #fff);
+}
+
+.unsaved-changes .unsaved-changes-actions button[value="discard"]:hover {
+  filter: brightness(.92);
+}

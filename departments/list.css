@@ -1,0 +1,198 @@
+.department-page.department-list-page {
+  width: calc(100% - 220px);
+  padding-bottom: 16px;
+}
+
+.department-list-title {
+  justify-content: space-between;
+}
+
+.department-download:not(:disabled) {
+  background: #fff;
+}
+
+.department-tabs {
+  margin-bottom: 16px;
+}
+
+.department-tabs .cmgui-tabs-header {
+  width: 100%;
+}
+
+.department-tabs .cmgui-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+}
+
+.department-list-empty {
+  display: flex;
+  min-height: max(340px, calc(100dvh - 172px));
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.department-list-empty p {
+  max-width: 349px;
+  margin: 0;
+}
+
+.department-list-empty.department-group-empty p {
+  max-width: 520px;
+  text-wrap: balance;
+}
+
+.department-list-empty button {
+  margin-top: 16px;
+}
+
+.department-list-toolbar,
+.department-search {
+  display: flex;
+  align-items: center;
+}
+
+.department-list-toolbar {
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.department-search {
+  width: 392px;
+  min-width: 0;
+  gap: 8px;
+}
+
+.department-search .cmgui-button {
+  flex-shrink: 0;
+}
+
+.department-list-filters {
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 16px 12px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.department-list-filters:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.department-list-card .cmgui-table-body {
+  max-height: max(300px, calc(100dvh - 332px));
+}
+
+.department-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.department-cell-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.department-row-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.department-table-action {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.department-table-action:hover {
+  color: var(--cmgui-color-icon-secondary, #8f8f8f);
+}
+
+.department-cell-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.department-name-button {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cmgui-color-text-primary);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.department-name-button:hover,
+.department-name-button:focus-visible {
+  color: var(--cmgui-color-text-secondary);
+}
+
+.department-scenario-links a:hover,
+.department-scenario-tooltip a:hover {
+  text-decoration: underline;
+}
+
+.department-scenario-links a,
+.department-scenario-tooltip a {
+  color: var(--cmgui-color-text-link, #55b4ff);
+  text-decoration: none;
+}
+
+.department-delete-body {
+  display: grid;
+  gap: 16px;
+}
+
+.department-delete-body p,
+.department-delete-copy {
+  margin: 0;
+}
+
+@media (max-width: 950px) {
+  .department-page.department-list-page {
+    width: calc(100% - 56px);
+  }
+}
+
+@media (max-width: 580px) {
+  .department-list-title h1 {
+    font-size: 22px;
+    white-space: normal;
+  }
+
+  .department-tabs .cmgui-tab-title {
+    font-size: 11px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .department-list-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .department-search {
+    width: 100%;
+  }
+}

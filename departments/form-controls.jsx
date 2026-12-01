@@ -1,0 +1,63 @@
+import React from 'react';
+import {Select, List, Tooltip} from '@comagic/ui';
+
+export const ico=(name)=> <img alt="" src={'./assets/'+name+'.svg'}/>;
+export function Choice({label,value,onChange,options,width=340,disabled=false,placeholder,required=false}) {return <Select label={label} placeholder={placeholder||label} value={value||undefined} onChange={v=>onChange(v??'')} width={width} disabled={disabled} clearable={!required} autoSorting={false} required={false}>{options.map(o=><List.Option key={typeof o==='string'?o:o.value} value={typeof o==='string'?o:o.value}>{typeof o==='string'?o:o.label}</List.Option>)}</Select>;}
+export function formatHint(text) {
+ return typeof text==='string'
+  ? text.replace(/(?<![\p{L}\p{N}_-])(из-за|из-под|без|в|во|для|до|за|из|к|ко|между|на|над|о|об|обо|от|перед|по|под|при|про|с|со|у|через|а|и|или|но|не|ни)[ \t]+(?=\S)/giu,'$1\u00a0')
+  : text;
+}
+
+export function Hint({text,...props}) {
+ return <Tooltip {...props} text={formatHint(text)}/>;
+}
+
+export function Notice({children,error=false,blue=false}){return <div className={'notice '+(error?'error':blue?'blue':'')}>{ico('info_20')}<div>{formatHint(children)}</div></div>;}
+export function equalShares(employees) {
+ if (!employees.length) return {};
+ const base = Math.floor(100 / employees.length);
+ const remainder = 100 % employees.length;
+ return Object.fromEntries(employees.map((employee, index) => [
+  employee.id, base + Number(index < remainder),
+ ]));
+}
+
+export function PercentCounter({name,value,onChange}) {
+ return <NumberCounter label={'Процент: '+name} value={value} onChange={onChange} max={100} stepSize={5}/>;
+}
+
+export function DialLimitCounter({value,max,onChange,decreaseLabel='Уменьшить максимум',increaseLabel='Увеличить максимум',increaseTitle}) {
+ return <div className="counter">
+  <button type="button" disabled={value<=1} onClick={()=>onChange(value-1)} aria-label={decreaseLabel}>{ico('math_minus_20')}</button>
+  <output>{value}</output>
+  <button type="button" disabled={value>=max} onClick={()=>onChange(value+1)} aria-label={increaseLabel} title={increaseTitle}>{ico('math_plus_20')}</button>
+ </div>;
+}
+
+export function NumberCounter({label,value,onChange,max,stepSize=1}) {
+ const number = Number(value || 1);
+ const change = next => onChange(String(Math.min(max, Math.max(1, Math.trunc(next)))));
+ const step = direction => change(number + direction * stepSize);
+
+ return (
+  <div className="percent-counter">
+   <input aria-label={label} type="number" inputMode="numeric" min={1} max={max} step={stepSize} value={value}
+    onChange={event=>{
+     const raw = event.target.value;
+     if (raw==='') onChange('');
+     else if (Number.isFinite(Number(raw))) change(Number(raw));
+    }}
+    onBlur={()=>{if(value==='') onChange('1');}}
+    onKeyDown={event=>{
+     if (event.key!=='ArrowUp' && event.key!=='ArrowDown') return;
+     event.preventDefault();
+     step(event.key==='ArrowUp' ? 1 : -1);
+    }}/>
+   <div className="percent-arrows">
+    <button type="button" aria-label={'Увеличить: '+label} disabled={number>=max} onClick={()=>step(1)}>{ico('arrow-up-20')}</button>
+    <button type="button" aria-label={'Уменьшить: '+label} disabled={number<=1} onClick={()=>step(-1)}>{ico('arrow-down-20')}</button>
+   </div>
+  </div>
+ );
+}
