@@ -12,7 +12,7 @@
 }
 .pbx-stack { flex-direction: column; }
 .pbx-stack > :is(h2, .notice) { margin: 0; }
-.pbx-stack > .notice, .pbx-stack > .pbx-stack, .pbx-ip-row { width: 100%; }
+.pbx-stack > .notice, .pbx-stack > .pbx-stack { width: 100%; }
 .pbx-page .notice { background: var(--cmgui-color-bg-main-gray-light); }
 .pbx-page .notice.blue { background: var(--cmgui-color-bg-alert-info); }
 .pbx-page .notice.error { background: var(--cmgui-color-bg-alert-error); }
@@ -23,21 +23,25 @@
   max-width: 100%;
 }
 .pbx-stack > .pbx-inline { flex-wrap: wrap; }
+.pbx-page .pbx-generate-password {
+  margin-inline-start: var(--cmgui-spacing-2);
+  padding-inline: 0;
+}
 .pbx-radios.cmgui-radio-group {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--cmgui-spacing-2);
+  flex-wrap: wrap;
+  gap: var(--cmgui-spacing-2) var(--cmgui-spacing-4);
 }
-.pbx-radios-horizontal.cmgui-radio-group { flex-direction: row; flex-wrap: wrap; }
+.pbx-radios > :nth-child(n + 3) { flex-basis: 100%; }
 .pbx-radios .pbx-inline { gap: var(--cmgui-spacing-1); }
-.pbx-connection-method { gap: var(--cmgui-spacing-2); }
+.pbx-connection-option { display: block; }
 .pbx-connection-details {
   width: min(340px, 100%);
   border: var(--cmgui-border-weight-primary) var(--cmgui-color-border-secondary);
   border-spacing: 0;
   border-radius: var(--cmgui-border-radius-medium);
 }
+.pbx-connection-details tr { height: 44px; }
 .pbx-connection-details :is(th, td) {
   padding: var(--cmgui-spacing-2) var(--cmgui-spacing-3);
   text-align: left;
@@ -53,14 +57,15 @@
 }
 .pbx-ip-fields, .pbx-employee-fields {
   display: grid;
+  align-items: start;
   grid-template-columns: minmax(0, 340px) minmax(84px, 1fr) auto;
   gap: var(--cmgui-spacing-2);
   width: 100%;
 }
 .pbx-employee-fields { grid-template-columns: minmax(80px, 140px) minmax(0, 1fr) auto; }
-.pbx-ip-row { gap: var(--cmgui-spacing-2); }
 .pbx-page form > footer { margin-top: var(--cmgui-spacing-5); gap: var(--cmgui-spacing-3); }
 .pbx-capacity { gap: var(--cmgui-spacing-4); }
+.pbx-capacity-label { gap: var(--cmgui-spacing-1); }
 .pbx-toolbar {
   align-items: center;
   justify-content: space-between;
@@ -77,25 +82,36 @@
 .pbx-table .cmgui-table-header-cell, .pbx-table .cmgui-table-body-cell { padding-inline: var(--cmgui-spacing-3); }
 .pbx-row-link { padding: 0; border: 0; background: none; text-align: left; color: var(--cmgui-color-text-primary); }
 .pbx-row-link:hover { color: var(--cmgui-color-text-secondary); }
+.pbx-employee-number { color: var(--cmgui-color-text-secondary); }
 .pbx-status { display: inline-flex; vertical-align: middle; }
 .pbx-method.cmgui-tag { white-space: nowrap; margin-right: 0; }
 .pbx-empty > .cmgui-typography { max-width: 418px; text-wrap: balance; }
 .pbx-toast {
+  position: fixed;
+  z-index: 10000;
+  inset: auto var(--cmgui-spacing-5) var(--cmgui-spacing-5) auto;
+  width: min(360px, calc(100% - 2 * var(--cmgui-spacing-5)));
   display: flex;
   align-items: center;
   gap: var(--cmgui-spacing-3);
-  inset: auto var(--cmgui-spacing-5) var(--cmgui-spacing-5) auto;
-  max-width: 380px;
-  transform: none;
+  padding: var(--cmgui-spacing-4) var(--cmgui-spacing-8) var(--cmgui-spacing-4) var(--cmgui-spacing-4);
+  border-radius: var(--cmgui-border-radius-large);
+  font: var(--cmgui-font-sub-title-card);
   color: var(--cmgui-color-text-primary);
   background: var(--cmgui-color-bg-main-white);
   box-shadow: var(--cmgui-shadow-large);
 }
 .pbx-toast-icon {
   display: inline-flex;
+  flex: none;
   padding: var(--cmgui-spacing-1);
   border-radius: 50%;
   background: var(--cmgui-color-bg-alert-success);
+}
+.pbx-toast-close {
+  position: absolute;
+  top: var(--cmgui-spacing-2);
+  right: var(--cmgui-spacing-2);
 }
 .pbx-visually-hidden {
   position: absolute;

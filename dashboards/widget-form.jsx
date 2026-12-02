@@ -181,6 +181,21 @@ export function WidgetModalContent({ currentWidget, isCreateMode }) {
   const needsBothMetrics = hasTwoMetricFields && (!metricId || !values.columns?.[1]?.id);
   const canPreview = isValid && (isSimple || (Boolean(metricId) && !needsBothMetrics));
   const close = () => setWidgetModalParams({ visible: false });
+  function snapshot() {
+    const { widgetName, ...fields } = getValues();
+    return JSON.stringify([fields, customTitle, showLegend]);
+  }
+  const initial = useRef(null);
+  useEffect(() => {
+    if (values.id && initial.current === null) initial.current = snapshot();
+  }, [values.id]);
+  const dirty = () => initial.current !== null && snapshot() !== initial.current;
+  const requestClose = () => {
+    if (dirty()) window.unsavedChanges.confirm(close);
+    else close();
+  };
+
+  useEffect(() => window.unsavedChanges.guardNavigation(dirty));
 
   useEffect(() => {
     if (getValues("widgetName") !== title) setValue("widgetName", title, { shouldValidate: true });
@@ -207,7 +222,7 @@ export function WidgetModalContent({ currentWidget, isCreateMode }) {
   const OtherForm = isCreateMode ? WidgetCreateForm : WidgetEditForm;
   return (
     <Modal visible width={974} className="widget-designer-modal" mainClassname="widget-designer-modal-main"
-      maskClosable={false} onCancel={close} footer={null}
+      maskClosable={false} onCancel={requestClose} footer={null}
       title={<EditableTitle title={title} onChange={setCustomTitle} />}>
       <div className="widget-designer-body">
         <div className="widget-designer-fields">
@@ -243,7 +258,7 @@ export function WidgetModalContent({ currentWidget, isCreateMode }) {
       </div>
       <div className="widget-designer-footer">
         <Button size="small" onClick={submit} disabled={!canPreview}>{isCreateMode ? "Создать" : "Сохранить"}</Button>
-        <Button size="small" theme="secondary" type="outline" onClick={close}>Отменить</Button>
+        <Button size="small" theme="secondary" type="outline" onClick={requestClose}>Отменить</Button>
       </div>
     </Modal>
   );

@@ -1,15 +1,15 @@
-const phone = '+7 (926) 859-82-62';
+const phone = '+0 (000) 000-00-01';
 
 export const connectionMethods = ['SIP-логин', 'SIP-транк', 'SIP-URI'];
-export const outboundPhones = [phone, '+7 (495) 741-22-03'];
+export const outboundPhones = [phone, '+0 (000) 000-00-02'];
 
-export function makePbx(login = 'app121987-01') {
+export function makePbx(login = 'demo-pbx-01') {
   return {
-    name: '', method: connectionMethods[0], login, password: 'KqG54EpYyE',
+    name: '', method: connectionMethods[0], login, password: crypto.randomUUID().slice(0, 12),
     uri: '', splitIp: false,
     endpoints: [{host: '', port: '5060'}], inbound: [{host: '', port: '5060'}], outbound: [{host: '', port: '5060'}],
     channels: 30, extension: '', employees: [], numberMode: 'fixed', outboundRule: 'Фиксированный для абонента',
-    phone, autoReplace: false, status: 'unknown',
+    phone, status: 'unknown',
   };
 }
 
@@ -20,11 +20,15 @@ const demoPbx = [
   ['Отдел HR', 1, '92049', 'unregistered'],
   ['Отдел Used МСК', 1, '92049', 'registered'],
 ].map(([name, method, extension, status], index) => ({
-  ...makePbx('app121987-0' + (index + 1)),
+  ...makePbx('demo-pbx-0' + (index + 1)),
   id: 'demo-' + index, name, method: connectionMethods[method], extension, status,
-  uri: method === 2 ? '93040393@example.ru' : '',
-  endpoints: [{host: '54.242.234.' + (160 + index), port: '5060'}],
-  employees: index === 1 ? [{number: '42X', description: '', id: 'demo-42x'}] : [],
+  uri: method === 2 ? 'demo-line@sip.example.test' : '',
+  endpoints: [{host: '192.0.2.' + (160 + index), port: '5060'}],
+  employees: index === 1 ? [
+    {number: '431', description: 'Демо-оператор 01', id: 'demo-431'},
+    {number: '432', description: 'Демо-оператор 02', id: 'demo-432'},
+    {number: '42X', description: 'Служба поддержки', id: 'demo-42x'},
+  ] : [],
 }));
 
 const storageKey = 'uis-third-party-pbx-v1';
@@ -32,7 +36,9 @@ const storageKey = 'uis-third-party-pbx-v1';
 export function loadPbx() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (Array.isArray(saved)) return saved;
+    if (Array.isArray(saved)) {
+      return saved.map(pbx => connectionMethods.includes(pbx.method) ? pbx : {...pbx, method: connectionMethods[0]});
+    }
   } catch {}
   return new URLSearchParams(location.search).get('empty') === '1' ? [] : demoPbx;
 }

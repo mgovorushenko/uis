@@ -1,2 +1,5 @@
-/app/
+/app/*
+!/app/chunks/
+/app/chunks/*
+!/app/chunks/WidgetModal-*.js
 /node_modules/

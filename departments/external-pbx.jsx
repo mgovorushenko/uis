@@ -1,9 +1,9 @@
-import React, {useState} from 'react';
+import React, {Fragment, useState} from 'react';
 import {Button, Modal, Tab, Table, Tabs, Tag, TextField, Typography} from '@comagic/ui';
 import {Choice, Hint, formatHint, ico} from './form-controls.jsx';
 import {DirectoryRowActions} from './department-list.jsx';
 import PrototypeSidebar from './prototype-sidebar.jsx';
-import ExternalPbxForm, {IconButton, pbxIcon} from './external-pbx-form.jsx';
+import ExternalPbxForm, {pbxIcon} from './external-pbx-form.jsx';
 import {connectionMethods, loadPbx, makePbx, storePbx} from './external-pbx-data.js';
 import './external-pbx.css';
 
@@ -12,7 +12,9 @@ const statuses = {registered: 'Зарегистрирована', unregistered: 
 const tagColors = ['color1', 'color2', 'color3'];
 const localIcon = name => <img src={'./assets/' + name + '_20.svg'} alt=""/>;
 const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
-const visibleRanges = row => row.method === 'SIP-URI' ? '' : row.employees.map(item => item.number).join(', ');
+const visibleEmployees = row => row.method === 'SIP-URI' ? [] : row.employees;
+const employeeLabel = ({description, number}) => description.trim() ? `${description.trim()} (${number})` : number;
+const employeeListLabel = row => visibleEmployees(row).map(employeeLabel).join(', ');
 const normalizeSearch = value => value.trim().toLocaleLowerCase('ru');
 
 export default function ExternalPbx() {
@@ -35,7 +37,7 @@ export default function ExternalPbx() {
 
   function openForm(row) {
     setToast('');
-    setForm(row ?? makePbx('app121987-' + crypto.randomUUID().slice(0, 8)));
+    setForm(row ?? makePbx('demo-pbx-' + crypto.randomUUID().slice(0, 8)));
     window.scrollTo(0, 0);
   }
 
@@ -58,7 +60,8 @@ export default function ExternalPbx() {
 
   function save(row) {
     const next = form.id ? rows.map(item => item.id === row.id ? row : item) : [...rows, row];
-    if (persist(next, 'Внешняя АТС «' + row.name + '» ' + (form.id ? 'обновлена' : 'добавлена'))) closeForm();
+    const message = form.id ? `Настройки «${row.name}» обновлены` : `Внешняя АТС «${row.name}» добавлена`;
+    if (persist(next, message)) closeForm();
   }
 
   function deleteRows() {
@@ -74,8 +77,8 @@ export default function ExternalPbx() {
   if (sortOrder) {
     const direction = sortOrder === 'asc' ? 1 : -1;
     filtered.sort((first, second) => {
-      const a = visibleRanges(first);
-      const b = visibleRanges(second);
+      const a = employeeListLabel(first);
+      const b = employeeListLabel(second);
       if (!a || !b) return Number(!a) - Number(!b);
       return direction * collator.compare(a, b);
     });
@@ -90,8 +93,22 @@ export default function ExternalPbx() {
     {title: <>Тип<br/>подключения</>, key: 'method', dataIndex: 'method', width: 120,
       render: method => <Tag className="pbx-method" color={tagColors[connectionMethods.indexOf(method)]}>{method}</Tag>},
     {title: <>Внутренний<br/>номер</>, key: 'extension', dataIndex: 'extension', width: 120, render: extension => extension || '–'},
-    {title: 'Диапазоны и внутренние номера', key: 'employees', dataIndex: 'employees', sorter: true, sortOrder,
-      render: (_, row) => visibleRanges(row) || '–'},
+    {title: 'Внешние сотрудники', key: 'employees', dataIndex: 'employees', sorter: true, sortOrder,
+      render: (_, row) => {
+        const employees = visibleEmployees(row);
+        if (!employees.length) return '–';
+        return <Hint text={employeeListLabel(row)}>
+          <div className="department-cell-ellipsis">
+            {employees.map(({id, description, number}, index) => (
+              <Fragment key={id}>
+                {index > 0 && ', '}
+                {description.trim()}
+                <span className="pbx-employee-number">{description.trim() ? ` (${number})` : number}</span>
+              </Fragment>
+            ))}
+          </div>
+        </Hint>;
+      }},
     {key: 'actions', width: 72, fixed: 'right', onHeaderCell: () => ({'aria-label': 'Действия'}),
       render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => openForm(row)} onDelete={() => setRemove([row.id])}/>},
   ];
@@ -140,10 +157,11 @@ export default function ExternalPbx() {
         ? formatHint('Удалить связи с выбранными сторонними АТС?')
         : formatHint('Удалить связь со сторонней АТС «' + (rows.find(row => row.id === remove[0])?.name ?? '') + '»?')}</Typography>
     </Modal>
-    {toast && <div className="department-toast pbx-toast" role="status">
+    {toast && <div className="pbx-toast" role="status">
       {!toast.startsWith('Не удалось') && <span className="pbx-toast-icon">{localIcon('checked')}</span>}
       {toast}
-      <IconButton size="extrasmall" type="ghost" label="Закрыть уведомление" icon={ico('cancel_20')} onClick={() => setToast('')}/>
+      <button type="button" className="department-table-action pbx-toast-close" aria-label="Закрыть уведомление"
+        onClick={() => setToast('')}>{localIcon('cancel')}</button>
     </div>}
   </>;
 }

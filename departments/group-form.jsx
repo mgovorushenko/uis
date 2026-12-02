@@ -9,13 +9,11 @@ const modes = [
 ];
 const sources = [
   'Все номера сотрудников', 'SIP-номера сотрудников', 'SIM-карты сотрудников', 'Доп. номера сотрудников',
-  'Все внешние АТС', 'Другие АТС ЮИС', 'SIP-логины', 'SIP-транки', 'SIP-URI',
+  'Все сторонние АТС', 'SIP-логины', 'SIP-транки', 'SIP-URI',
 ];
 const defaultSeconds = '30';
 const availableNumberLines = 8;
 const demoExternalNumbers = [
-  {id:'demo-uis-1101', type:4, pbx:'ЮИС — офис в Казани', number:'1101', owner:'Кузнецова Анна'},
-  {id:'demo-uis-1102', type:4, pbx:'ЮИС — офис в Казани', number:'1102', owner:'Романов Павел'},
   {id:'demo-login-2101', type:5, pbx:'SIP-логины — отдел продаж', number:'2101', owner:'Волкова Елена'},
   {id:'demo-login-2102', type:5, pbx:'SIP-логины — отдел продаж', number:'2102', owner:'Фёдоров Максим'},
   {id:'demo-trunk-3101', type:6, pbx:'SIP-транк — служба поддержки', number:'3101', owner:'Соколова Мария'},
@@ -137,13 +135,13 @@ function directoryEntries(employees, source, query) {
       [sim,2], [sipLogin,5], [sipTrunk,6], [sipUri,7],
     ].filter(([value])=>value && value!=='Не указан').map(([value,type])=>({
       id:`${id}-${type}-${value}`, number:value, owner:name, employeeId:id, type,
-      pbx:external||sources[type+1], hasVats:licenses.includes('ВАТС'),
+      pbx:external||sources[type], hasVats:licenses.includes('ВАТС'),
     }));
   });
   if (externalDirectory) entries.push(...demoExternalNumbers);
   for (const {type,pbx,hasVats,employeeId,id,number,owner} of entries) {
     const matchesSource=externalDirectory
-      ? type>=4 && (allExternal || type===sourceIndex-1)
+      ? type>=4 && (allExternal || type===sourceIndex)
       : sourceIndex===0 ? type<4 && hasVats : type===sourceIndex;
     if (!matchesSource) continue;
     const row={id,number,owner,seconds:defaultSeconds};

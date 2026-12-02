@@ -47,12 +47,13 @@ function downloadDepartments(rows, employeeById) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ListSelect({label, value, options, onChange, required = false}) {
+function ListSelect({label, value, options, onChange, required = false, multiple = false}) {
   return (
     <Select
       width={required ? '100%' : 260} size={required ? 'medium' : 'extrasmall'}
       placeholder={label} label={required ? label : undefined} required={required}
-      value={value || undefined} onChange={id => onChange(id ?? '')} clearable={!required}
+      mode={multiple ? 'multiple' : undefined} search={multiple}
+      value={value || undefined} onChange={selection => onChange(selection ?? (multiple ? [] : ''))} clearable={!required}
     >
       {options.map(({id, name}) => <List.Option key={id} value={id}>{name}</List.Option>)}
     </Select>
@@ -105,7 +106,7 @@ export default function DepartmentList({
 }) {
   const [query, setQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(true);
-  const [employeeId, setEmployeeId] = useState('');
+  const [employeeIds, setEmployeeIds] = useState([]);
   const [managerId, setManagerId] = useState('');
   const [sortOrder, setSortOrder] = useState('asc');
   const [page, setPage] = useState(1);
@@ -124,7 +125,7 @@ export default function DepartmentList({
     (department.name.toLocaleLowerCase('ru').includes(filterText) || String(department.extension ?? '').includes(filterText) ||
       (group && department.numberRecipients.some(({number}) =>
         number.toLowerCase().includes(filterText) || (filterDigits && number.replace(/\D/g, '').includes(filterDigits))))) &&
-    (!employeeId || department.members.includes(employeeId)) && (!managerId || department.manager === managerId)
+    (!employeeIds.length || employeeIds.some(id => department.members.includes(id))) && (!managerId || department.manager === managerId)
   );
   if (sortOrder) {
     filtered.sort((a, b) => (sortOrder === 'asc' ? 1 : -1) * collator.compare(a.name, b.name));
@@ -140,7 +141,7 @@ export default function DepartmentList({
   function changeTab(index) {
     onTabChange(index);
     setQuery('');
-    setEmployeeId('');
+    setEmployeeIds([]);
     setManagerId('');
     setPage(1);
   }
@@ -173,6 +174,10 @@ export default function DepartmentList({
     },
     {
       title: 'Внутренний номер', key: 'extension', dataIndex: 'extension', width: 120,
+      render: value => value || '—',
+    },
+    {
+      title: 'Порядок дозвона', key: 'mode', dataIndex: 'mode', width: 152,
       render: value => value || '—',
     },
     {
@@ -253,7 +258,8 @@ export default function DepartmentList({
             <Button prefix={addIcon} onClick={onAdd}>{addLabel}</Button>
           </div>
           {!group&&<div className="department-list-filters" id="department-list-filters" hidden={!filtersOpen}>
-            <ListSelect label="Сотрудники" value={employeeId} options={employees} onChange={id => updateFilter(setEmployeeId, id)}/>
+            <ListSelect label="Сотрудники" multiple value={employeeIds} options={employees}
+              onChange={ids => updateFilter(setEmployeeIds, ids)}/>
             <ListSelect label="Руководитель" value={managerId} options={employees} onChange={id => updateFilter(setManagerId, id)}/>
           </div>}
           <div className="department-list-card" role="region" aria-label={activeTab.title}>
