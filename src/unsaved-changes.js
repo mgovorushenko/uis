@@ -51,18 +51,29 @@
     if (!guard?.isDirty()) return;
     event.preventDefault();
     confirm(() => {
+      guard.allowUnload = true;
       guard.onDiscard?.();
       location.assign(url.href);
     });
   });
 
+  function warnOnUnload(event) {
+    if (navigationGuard?.allowUnload || !navigationGuard?.isDirty()) return;
+    event.preventDefault();
+    event.returnValue = true;
+  }
+
   window.unsavedChanges = {
     confirm,
     isOpen: () => dialog.open,
-    guardNavigation(isDirty, onDiscard) {
+    isDirty: () => Boolean(navigationGuard?.isDirty()),
+    guardNavigation(isDirty, onDiscard, {warnOnUnload: warn = false} = {}) {
       const guard = { isDirty, onDiscard };
       navigationGuard = guard;
+      const shouldWarn = warn && isDirty();
+      if (shouldWarn) window.addEventListener("beforeunload", warnOnUnload);
       return () => {
+        if (shouldWarn) window.removeEventListener("beforeunload", warnOnUnload);
         if (navigationGuard === guard) navigationGuard = undefined;
       };
     },

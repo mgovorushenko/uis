@@ -38,6 +38,20 @@ export function replaceDepartmentReferences(storage, names, department, employee
     employee && (employee.external || employee.licenses.includes('ВАТС')) && !department.disabledMembers?.includes(employee.id)
   );
   for (const scenario of state.scenarios ?? []) {
+    if (scenario.simpleSettings) {
+      for (const route of [scenario.simpleSettings.work, scenario.simpleSettings.off]) {
+        if (route?.type === 'department' && names.includes(route.targetName)) {
+          route.target = department.id;
+          route.targetName = department.name;
+          changed = true;
+        }
+        if (route?.outcome === 'department' && names.includes(route.fallbackName)) {
+          route.fallback = department.id;
+          route.fallbackName = department.name;
+          changed = true;
+        }
+      }
+    }
     for (const node of scenario.board?.nodes ?? []) {
       const settings = departmentSettings(node);
       if (!names.includes(settings?.departmentName)) continue;

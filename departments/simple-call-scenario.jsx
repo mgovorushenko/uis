@@ -1,0 +1,307 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {Button, Icon, Modal, Radio, RadioGroup, Switch, Textarea, TextField} from '@comagic/ui';
+import {demoDepartmentDirectory, departmentStorageKey, withDemoPbxGroups} from './department-defaults.js';
+import {loadPbx} from './external-pbx-data.js';
+import {outgoingListDirectory} from './outgoing-number-lists-data.js';
+import {Choice, formatHint} from './form-controls.jsx';
+import './simple-call-scenario.css';
+
+const width = 340;
+const destinations = [
+  ['employee', 'Сотрудник'], ['manager', 'Персональный менеджер'], ['department', 'Отдел'],
+  ['group', 'Группа номеров'], ['pbx', 'Внешняя АТС'],
+];
+const outcomes = [
+  ['finish', 'Завершить звонок'], ['apology', 'Извиниться и попросить перезвонить'], ['voicemail', 'Перевести на автоответчик'],
+  ['employee', 'Перевести на сотрудника'], ['department', 'Перевести на отдел'], ['pbx', 'Перевести на внешнюю АТС'],
+];
+const callerIds = [{value: 'client', label: 'Номер звонящего'}, {value: 'company', label: 'Номер компании'}];
+const schedules = ['Будние дни', 'Рабочее время', 'Выходные дни', 'Праздники', 'Ночная смена'];
+const soundTypes = [['default', 'По умолчанию'], ['melody', 'Моя мелодия'], ['speech', 'Синтез речи']];
+const defaultGreeting = 'Здравствуйте!';
+
+const blankSound = () => ({type: 'default', text: '', file: null});
+const blankRoute = () => ({
+  type: 'department', target: '', greetingEnabled: false, greeting: blankSound(),
+  outcome: 'finish', fallback: '', waiting: '15', fallbackCallerId: 'client', message: blankSound(),
+});
+
+function loadDirectory() {
+  const list = outgoingListDirectory();
+  let records;
+  try {records = JSON.parse(localStorage.getItem(departmentStorageKey));} catch {}
+  const departments = withDemoPbxGroups(records ?? {departments: demoDepartmentDirectory}).departments;
+  return {
+    employee: list.employees, department: list.departments,
+    group: new Map(departments.filter(item => item.kind === 'group').map(item => [item.id, item.name])),
+    pbx: new Map(loadPbx({empty: false}).map(item => [item.id, item.name])),
+  };
+}
+
+const icon = component => <Icon component={component}/>;
+
+function RequiredField({invalid, children}) {
+  return <div className="simple-scenario-field" data-invalid={invalid || undefined}>{children}</div>;
+}
+
+function RequiredChoice({invalid, ...props}) {
+  return <RequiredField invalid={invalid ?? !props.value}>
+    <Choice {...props} width={width} showRequired/>
+  </RequiredField>;
+}
+
+function Radios({label, items, value, onChange}) {
+  return <div className="simple-radio-field">
+    {label && <div>{label}</div>}
+    <RadioGroup value={value} onChange={event => onChange(event.target.value)} className="simple-radio-options">
+      {items.map(([key, text]) => <Radio key={key} value={key}>{text}</Radio>)}
+    </RadioGroup>
+  </div>;
+}
+
+function AudioSettings({label, value, onChange, defaultText}) {
+  const [playing, setPlaying] = useState(false);
+  const [error, setError] = useState('');
+  const player = useRef(null);
+  const spoken = value.type === 'speech' ? value.text.trim() : defaultText;
+  function stop() {
+    if (player.current) {
+      player.current.pause();
+      player.current = null;
+    }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+  useEffect(() => () => stop(), []);
+  function preview() {
+    if (playing) {
+      stop();
+      setPlaying(false);
+      return;
+    }
+    setError('');
+    const finish = () => setPlaying(false);
+    try {
+      if (value.type === 'melody' && value.file) {
+        const audio = new Audio(value.file.data);
+        player.current = audio;
+        audio.onended = finish;
+        audio.play().catch(() => {finish(); setError('Не удалось воспроизвести файл');});
+      } else {
+        const part = new SpeechSynthesisUtterance(spoken);
+        part.lang = 'ru-RU';
+        part.onend = finish;
+        part.onerror = finish;
+        speechSynthesis.speak(part);
+      }
+      setPlaying(true);
+    } catch {
+      finish();
+      setError('Не удалось воспроизвести сообщение');
+    }
+  }
+  async function chooseFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError('');
+    if (file.size > 2_000_000) {
+      setError('Выберите файл до 2 МБ для хранения в прототипе');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => onChange({...value, file: {name: file.name, data: reader.result}});
+    reader.onerror = () => setError('Не удалось прочитать файл');
+    reader.readAsDataURL(file);
+  }
+  const title = value.type === 'melody' ? value.file?.name : spoken;
+  return <div className="simple-audio-field">
+    <Radios label={label} items={soundTypes} value={value.type}
+      onChange={type => {stop(); setPlaying(false); onChange({...value, type});}}/>
+    {value.type === 'speech' && <RequiredField invalid={!value.text.trim()}>
+      <Textarea label="Текст сообщения" placeholder="Введите текст сообщения" value={value.text} maxLength={500} width={width} required
+        onChange={event => onChange({...value, text: event.target.value})}/>
+    </RequiredField>}
+    {value.type === 'melody' && <RequiredField invalid={!value.file}>
+      <label className="simple-audio-upload">
+        {value.file ? 'Заменить мелодию' : 'Загрузить мелодию*'}
+        <input type="file" accept="audio/*" required={!value.file} onChange={chooseFile}/>
+      </label>
+    </RequiredField>}
+    {title && <div className="simple-audio-preview">
+      <span className="simple-audio-image">{icon('Music32')}</span>
+      <div><span title={title}>{title}</span>
+        <small>{value.type === 'default' ? 'Мелодия по умолчанию' : value.type === 'speech' ? 'Синтез речи' : 'Моя мелодия'}</small>
+      </div>
+      <button type="button" aria-label={playing ? 'Остановить' : 'Прослушать'} onClick={preview}>{icon(playing ? 'Pause20' : 'Play20')}</button>
+    </div>}
+    {error && <div role="alert">{error}</div>}
+  </div>;
+}
+
+function TargetField({type, value, update, directory}) {
+  if (type === 'manager') return null;
+  const label = destinations.find(([id]) => id === type)?.[1];
+  return <RequiredChoice label={label} placeholder={type === 'pbx' ? 'Выберите внешнюю АТС' : undefined}
+    value={value} options={Array.from(directory[type] ?? [], ([id, name]) => ({
+    value: id, label: name,
+  }))} onChange={update} invalid={!directory[type]?.has(value)} search/>;
+}
+
+function RouteFields({route, change, directory, label}) {
+  return <>
+    <RequiredChoice label={label} value={route.type} options={destinations.map(([value, label]) => ({value, label}))}
+      onChange={type => change({...route, type, target: ''})}/>
+    <TargetField type={route.type} value={route.target} update={target => change({...route, target})} directory={directory}/>
+    <Switch checked={route.greetingEnabled} onChange={greetingEnabled => change({...route, greetingEnabled})}>Приветствие для клиента</Switch>
+    {route.greetingEnabled && <AudioSettings value={route.greeting} defaultText={defaultGreeting}
+      onChange={greeting => change({...route, greeting})}/>}
+  </>;
+}
+
+function UnansweredFields({route, change, directory, separate}) {
+  const label = {
+    department: 'Если отдел не отвечает', employee: 'Если сотрудник не отвечает', manager: 'Если менеджер не отвечает',
+    group: 'Если никто из группы не отвечает', pbx: 'Если внешняя АТС не отвечает',
+  }[route.type];
+  const transfers = ['employee', 'department', 'pbx'].includes(route.outcome);
+  const audio = window.virtualPbxDirectory.unansweredMessages[route.outcome];
+  return <>
+    {separate && <h2>{label}</h2>}
+    <RequiredChoice label={label} value={route.outcome} options={outcomes.map(([value, label]) => ({value, label}))}
+      onChange={outcome => change({...route, outcome, fallback: ''})}/>
+    {transfers && <>
+      <TargetField type={route.outcome} value={route.fallback} update={fallback => change({...route, fallback})} directory={directory}/>
+      <RequiredChoice label="Время ожидания ответа" value={route.waiting}
+        options={['10','15','20','30','45','60'].map(value => ({value, label: value + ' сек'}))}
+        onChange={waiting => change({...route, waiting})}/>
+      <RequiredChoice label="При звонке показывать сотруднику номер" value={route.fallbackCallerId}
+        options={callerIds} onChange={fallbackCallerId => change({...route, fallbackCallerId})}/>
+    </>}
+    {audio && <AudioSettings key={route.outcome} label={audio.label} value={route.message}
+      defaultText={audio.text} onChange={message => change({...route, message})}/>}
+  </>;
+}
+
+function namedRoute(route, directory) {
+  return {...route, targetName: directory[route.type]?.get(route.target) ?? '',
+    fallbackName: directory[route.outcome]?.get(route.fallback) ?? route.fallback};
+}
+
+function restoreRoute(route) {
+  return route.outcome === 'number' ? {...route, outcome: 'pbx', fallback: ''} : route;
+}
+
+function SimpleScenarioForm({number, scenario, onCancel, onBack, onSaved}) {
+  const [directory] = useState(loadDirectory);
+  const [initial] = useState(() => scenario?.simpleSettings ? {
+    ...scenario.simpleSettings, work: restoreRoute(scenario.simpleSettings.work), off: restoreRoute(scenario.simpleSettings.off),
+  } : {
+    name: number ? 'Сценарий для ' + number.number : '', mode: 'always', schedule: 'Будние дни',
+    work: blankRoute(), off: blankRoute(), callerId: 'client',
+  });
+  const [form, setForm] = useState(initial);
+  const [showInvalidFields, setShowInvalidFields] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const modal = Boolean(number);
+  const scheduled = form.mode === 'schedule';
+  const dirty = JSON.stringify(initial) !== JSON.stringify(form);
+  const saved = useRef(false);
+  const fieldsRef = useRef(null);
+  useEffect(() => window.unsavedChanges?.guardNavigation(() => dirty && !saved.current), [dirty]);
+  useEffect(() => {
+    if (!saveError) return;
+    const timeout = setTimeout(() => setSaveError(''), 3500);
+    return () => clearTimeout(timeout);
+  }, [saveError]);
+  const patch = (field, value) => setForm(current => ({...current, [field]: value}));
+  const leave = callback => dirty && window.unsavedChanges ? window.unsavedChanges.confirm(callback) : callback();
+
+  function save({toBuilder = false} = {}) {
+    setSaveError('');
+    const firstInvalid = fieldsRef.current?.querySelector('[data-invalid="true"]');
+    if (firstInvalid) {
+      setShowInvalidFields(true);
+      firstInvalid.querySelector('input, textarea, [tabindex="0"]')?.focus({preventScroll: true});
+      firstInvalid.scrollIntoView({block: 'center', behavior: 'smooth'});
+      return;
+    }
+    try {
+      const next = window.virtualPbxDirectory.saveSimpleScenario({
+        ...form, name: form.name.trim(), work: namedRoute(form.work, directory), off: namedRoute(form.off, directory),
+      }, {numberId: scenario ? undefined : number?.id, scenarioId: scenario?.id});
+      saved.current = true;
+      if (toBuilder) location.assign('../?' + new URLSearchParams({section: 'incoming-calls', scenario: next.id, builder: '1'}));
+      else onSaved(next);
+    } catch {
+      setSaveError('Не удалось сохранить сценарий. Проверьте размер загруженных мелодий.');
+    }
+  }
+
+  const title = modal && !scenario ? 'Создание сценария' : 'Настройка сценария';
+  const toast = saveError && <div className="department-toast" role="status">{saveError}</div>;
+  const fields = <div ref={fieldsRef} className={'simple-scenario-fields' + (modal ? ' is-modal' : '')}
+    data-show-invalid={showInvalidFields || undefined}>
+    <section className="simple-scenario-card">
+      <h2>Основные параметры</h2>
+      {!modal && <RequiredField invalid={!form.name.trim()}>
+        <TextField label="Название" placeholder="Введите название" required width={width} value={form.name} onChange={event => patch('name', event.target.value)}/>
+      </RequiredField>}
+      <Radios label="Режим работы сценария:" items={[[ 'always', 'Круглосуточно' ], [ 'schedule', 'По графику работы' ]]}
+        value={form.mode} onChange={value => patch('mode', value)}/>
+      {scheduled
+        ? <RequiredChoice label="График работы" value={form.schedule} options={schedules}
+          onChange={value => patch('schedule', value)}/>
+        : <RouteFields route={form.work} change={value => patch('work', value)} directory={directory}
+          label="Входящий звонок принимает"/>}
+    </section>
+    {scheduled ? [['work', 'Рабочее время'], ['off', 'Нерабочее время']].map(([key, heading]) =>
+      <section className="simple-scenario-card" key={key}>
+        <h2>{heading}</h2>
+        <RouteFields route={form[key]} change={value => patch(key, value)} directory={directory} label="Переадресация на"/>
+        <UnansweredFields route={form[key]} change={value => patch(key, value)} directory={directory}/>
+      </section>) : <section className="simple-scenario-card">
+      <UnansweredFields route={form.work} change={value => patch('work', value)} directory={directory} separate/>
+    </section>}
+    <section className="simple-scenario-card">
+      <h2>Дополнительно</h2>
+      <RequiredChoice label="При звонке показывать сотруднику номер" value={form.callerId}
+        options={callerIds} onChange={value => patch('callerId', value)}/>
+    </section>
+  </div>;
+
+  if (modal) return <><Modal visible className="simple-scenario-modal" width={680}
+    title={<span className="simple-scenario-modal-title">{onBack && <button type="button" className="back" aria-label="Назад"
+      onClick={() => leave(onBack)}>{icon('ArrowLeft16')}</button>}{title}</span>}
+    onCancel={() => leave(onCancel)} onOk={() => save()} okText="Сохранить" cancelText="Отменить"
+    okButtonProps={{size: 'medium'}} cancelButtonProps={{size: 'medium'}}>{fields}</Modal>{toast}</>;
+
+  return <><prototype-rail/><main className="department-page simple-scenario-page">
+    <header className="simple-scenario-header">
+      <button type="button" className="back" aria-label="Назад к сценариям" onClick={() => leave(onCancel)}>{icon('ArrowLeft16')}</button>
+      <h1>{title}</h1>
+      <Button size="extrasmall" theme="secondary" type="fill" prefix={icon('SettingsSlider16')}
+        onClick={() => {
+          if (scenario && !dirty) location.assign('../?' + new URLSearchParams({section: 'incoming-calls', scenario: scenario.id, builder: '1'}));
+          else if (!scenario && !dirty) location.assign('../?section=incoming-calls&create=1');
+          else save({toBuilder: true});
+        }}>Конструктор сценариев</Button>
+    </header>
+    <form onSubmit={event => {event.preventDefault(); save();}} noValidate>
+      {fields}
+      <footer className="simple-scenario-actions">
+        <Button htmlType="submit">{scenario ? 'Сохранить' : 'Создать'}</Button>
+        <Button theme="secondary" type="outline" onClick={() => leave(onCancel)}>Отменить</Button>
+      </footer>
+    </form>
+  </main>{toast}</>;
+}
+
+export {SimpleScenarioForm};
+
+export default function SimpleScenarioPage() {
+  const id = new URLSearchParams(location.search).get('scenario');
+  const [scenario] = useState(() => {
+    try {return window.virtualPbxDirectory.readScenarios().scenarios.find(item => item.id === id && item.simpleSettings);} catch {}
+  });
+  const exit = () => location.assign('../?section=incoming-calls&list=1');
+  return <SimpleScenarioForm scenario={scenario} onCancel={exit} onSaved={exit}/>;
+}

@@ -2,6 +2,7 @@ import React, {useRef, useState} from 'react';
 import {Button, Checkbox, Modal, TextField, Typography} from '@comagic/ui';
 import {Choice, DialLimitCounter, Hint as Tooltip, Notice, NumberCounter, PercentCounter, equalShares, formatHint, ico} from './form-controls.jsx';
 import DialingPreview from './dialing-preview.jsx';
+import {loadPbx, pbxDialTarget} from './external-pbx-data.js';
 import './group-form.css';
 
 const modes = [
@@ -128,9 +129,10 @@ function directoryEntries(employees, source, query) {
   const allExternal=source===sources[4];
   const groups=new Map();
   const entries=employees.flatMap(employee=>{
-    const {id, name, external, number, phone, sim, sipLogin, sipTrunk, sipUri, licenses}=employee;
+    const {id, name, external, number, phone, sim, sipLogin, sipTrunk, sipUri, licenses, pbxMethod}=employee;
+    const numberType = pbxMethod==='SIP-логин' ? 5 : pbxMethod==='SIP-транк' ? 6 : external ? 4 : 1;
     return [
-      [number,external?4:1],
+      [number,numberType],
       [external?null:phone,3],
       [sim,2], [sipLogin,5], [sipTrunk,6], [sipUri,7],
     ].filter(([value])=>value && value!=='Не указан').map(([value,type])=>({
@@ -138,13 +140,13 @@ function directoryEntries(employees, source, query) {
       pbx:external||sources[type], hasVats:licenses.includes('ВАТС'),
     }));
   });
-  if (externalDirectory) entries.push(...demoExternalNumbers);
+  if (externalDirectory) entries.push(...loadPbx({empty:false}).map(pbxDialTarget).filter(Boolean), ...demoExternalNumbers);
   for (const {type,pbx,hasVats,employeeId,id,number,owner} of entries) {
     const matchesSource=externalDirectory
       ? type>=4 && (allExternal || type===sourceIndex)
       : sourceIndex===0 ? type<4 && hasVats : type===sourceIndex;
     if (!matchesSource) continue;
-    const row={id,number,owner,seconds:defaultSeconds};
+    const row={id,number,owner,seconds:defaultSeconds, ...(employeeId && {employeeId})};
     const name=externalDirectory?pbx:owner;
     const matchesSearch=describeNumber(row).toLocaleLowerCase('ru').includes(search) ||
       (externalDirectory && name.toLocaleLowerCase('ru').includes(search)) ||
@@ -284,9 +286,9 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
     {storageError&&<Notice error>Не удалось сохранить данные в браузере. Проверьте доступность локального хранилища.</Notice>}
     <section className="card additional group-main-fields">
       <h2>Основные параметры</h2>
-      <TextField label="Название" required width={340} maxLength={255} value={form.name}
+      <TextField label="Название" placeholder="Введите название" required width={340} maxLength={255} value={form.name}
         validation={attempt&&!form.name.trim()?'error':undefined} onChange={event=>update('name',event.target.value)}/>
-      <TextField label="Внутренний номер" width={340} inputMode="numeric" value={form.extension}
+      <TextField label="Внутренний номер" placeholder="Введите внутренний номер" width={340} inputMode="numeric" value={form.extension}
         onChange={event=>update('extension',event.target.value.replace(/\D/g,''))}/>
     </section>
     <section className="card group-number-card">
@@ -327,7 +329,7 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
               options={['Количество звонков','Длительность звонков']} required/>
             <div className="statistics-period">
               <span>За период</span>
-              <TextField type="number" width={64} min={1} value={form.period}
+              <TextField type="number" placeholder="—" width={64} min={1} value={form.period}
                 validation={Number(form.period)<1?'error':undefined} onChange={event=>update('period',event.target.value)}/>
               <Choice value={form.unit} onChange={value=>update('unit',value)} width={120} required
                 options={[{value:'ч',label:'Часы'},{value:'дн.',label:'Дни'},{value:'мес.',label:'Месяцы'}]}/>

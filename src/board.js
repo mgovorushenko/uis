@@ -1,5 +1,6 @@
 const PAGE_QUERY = new URLSearchParams(window.location.search);
 const SECTION_ID = PAGE_QUERY.get("section") === "incoming-calls" ? "incoming-calls" : "chats";
+const virtualNumberId = SECTION_ID === "incoming-calls" ? PAGE_QUERY.get("virtualNumber") : null;
 const SECTION_CONFIG =
   SECTION_ID === "incoming-calls"
     ? {
@@ -271,16 +272,6 @@ const designSystemIconFiles = {
   delete: "./assets/icons/delete_20.svg",
   "delete-20": "./assets/icons/delete_20.svg",
   "warning-message-filled-20": "./assets/icons/warning-message-filled_20.svg",
-  "menu-search-16": "./assets/icons/search_16.svg",
-  "menu-star-20": "./assets/icons/star_20.svg",
-  "menu-analytic-report-20": "./assets/icons/analytic-report_20.svg",
-  "menu-dashboard-20": "./assets/icons/dashboard_20.svg",
-  "menu-message-20": "./assets/icons/message_20.svg",
-  "menu-settings-20": "./assets/icons/settings_20.svg",
-  "menu-integrations-20": "./assets/icons/integrations_20.svg",
-  "menu-notification-20": "./assets/icons/notification_20.svg",
-  "menu-info-20": "./assets/icons/menu-info_20.svg",
-  "menu-user-20": "./assets/icons/menu-user_20.svg",
   "message-16": "./assets/icons/message_20.svg",
   "source-email-20": "./assets/icons/source-other_email_20.svg",
   "source-max-20": "./assets/icons/source-max_20.svg",
@@ -402,6 +393,8 @@ let appState = loadAppState();
 const linkedScenarioId = PAGE_QUERY.get("scenario");
 if (linkedScenarioId && appState.scenarios.some(scenario => scenario.id === linkedScenarioId)) {
   appState.currentScenarioId = linkedScenarioId;
+} else if (PAGE_QUERY.get("list") === "1" || PAGE_QUERY.get("create") === "1") {
+  appState.currentScenarioId = null;
 }
 let state = getCurrentScenario()?.board || createInitialBoard(["Email", "Telegram"]);
 let selectedId = null;
@@ -513,7 +506,6 @@ svg.on("mousedown.selection", startBoardSelection);
 boardShell?.addEventListener("wheel", preventBoardBrowserNavigation, { passive: false, capture: true });
 setupIcons();
 setupTooltips();
-renderMenu();
 applySectionConfig();
 wireControls();
 window.addEventListener("beforeunload", handleBeforeUnload);
@@ -525,9 +517,9 @@ drawGrid();
 render();
 restoreViewport();
 renderAppShell();
+if (SECTION_ID === "incoming-calls" && PAGE_QUERY.get("create") === "1") openScenarioCreateModal();
 loadDesignSystemIcons().then(() => {
   setupIcons();
-  renderMenu();
   renderAppShell();
   render();
 });
@@ -610,27 +602,6 @@ function setupIcons() {
   });
 }
 
-function renderMenu() {
-  const top = ["menu-star-20", "menu-analytic-report-20", "menu-dashboard-20", "menu-message-20", "menu-settings-20", "menu-integrations-20"];
-  const bottom = ["menu-notification-20", "menu-info-20", "menu-user-20"];
-  document.querySelector("#menuTop").innerHTML = top
-    .map((item, index) => {
-      const buttonClasses = "cmgui-button cmgui-button-size-extrasmall cmgui-button-secondary cmgui-button-ghost cmgui-button-round icon-button is-compact is-subtle";
-      const icon = `<span class="cmgui-icon">${iconSvg(item, 20)}</span>`;
-      if (item === "menu-settings-20") {
-        return `<button class="${buttonClasses} is-active" title="Настройки" aria-label="Настройки" data-prototypes-toggle aria-expanded="false">${icon}</button>`;
-      }
-      if (item === "menu-dashboard-20") {
-        return `<a class="${buttonClasses}" href="./dashboards/" title="Дашборды" aria-label="Дашборды">${icon}</a>`;
-      }
-      return `<button class="${buttonClasses} ${index === 4 ? "is-active" : ""}" title="Раздел">${icon}</button>`;
-    })
-    .join("");
-  document.querySelector("#menuBottom").innerHTML = bottom
-    .map((item) => `<button class="cmgui-button cmgui-button-size-extrasmall cmgui-button-secondary cmgui-button-ghost cmgui-button-round icon-button is-compact is-subtle" title="Раздел"><span class="cmgui-icon">${iconSvg(item, 20)}</span></button>`)
-    .join("");
-}
-
 function wireControls() {
   document.addEventListener(
     "click",
@@ -670,8 +641,12 @@ function wireControls() {
       closeScenarioTitleEdit();
     }
   });
-  document.querySelector("#createScenarioButton").addEventListener("click", openScenarioCreateModal);
-  document.querySelector("#createScenarioEmptyButton").addEventListener("click", openScenarioCreateModal);
+  const addScenario = (event) => {
+    if (SECTION_ID === "incoming-calls") openIncomingScenarioType(event.currentTarget);
+    else openScenarioCreateModal();
+  };
+  document.querySelector("#createScenarioButton").addEventListener("click", addScenario);
+  document.querySelector("#createScenarioEmptyButton").addEventListener("click", addScenario);
   document.querySelector("#scenarioSearchInput").addEventListener("input", (event) => {
     scenarioSearchQuery = event.target.value;
     updateScenarioSearchClear();
@@ -1407,7 +1382,7 @@ function renderScenarioTableRow(scenarioItem) {
 }
 
 function renderIncomingCallScenarioTableRow(scenarioItem) {
-  const assignedNumbers = scenarioItem.assignedNumbers || "—";
+  const assignedNumbers = window.virtualPbxDirectory.numbersForScenario(scenarioItem).join(", ") || "—";
   const processed = Number.isFinite(scenarioItem.processed) ? scenarioItem.processed : 0;
   return `<tr data-scenario-row="${escapeAttr(scenarioItem.id)}">
     <td><button class="scenario-cell-title scenario-cell-title-button" type="button" data-scenario-action="open" data-scenario-id="${escapeAttr(scenarioItem.id)}" data-tooltip-if-clipped data-tooltip-full="${escapeAttr(scenarioItem.name)}">${escapeHtml(scenarioItem.name)}</button></td>
@@ -4201,8 +4176,8 @@ function renderProperties() {
 
   panel.className = "properties-panel";
   panel.innerHTML = `<div class="panel-title"><span class="cmgui-icon">${iconSvg("settings", 16)}</span><span>Свойства</span></div>
-    <label class="cmgui-text-field"><span class="cmgui-text-field-label">Название</span><span class="cmgui-text-field-wrapper"><input class="cmgui-text-field-input" id="propTitle" value="${escapeAttr(selected.title)}"></span></label>
-    <label class="cmgui-text-field"><span class="cmgui-text-field-label">Подпись</span><span class="cmgui-text-field-wrapper is-textarea"><textarea class="cmgui-text-field-input" id="propSubtitle">${escapeHtml(selected.subtitle)}</textarea></span></label>
+    <label class="cmgui-text-field"><span class="cmgui-text-field-label">Название</span><span class="cmgui-text-field-wrapper"><input class="cmgui-text-field-input" id="propTitle" placeholder="Введите название" value="${escapeAttr(selected.title)}"></span></label>
+    <label class="cmgui-text-field"><span class="cmgui-text-field-label">Подпись</span><span class="cmgui-text-field-wrapper is-textarea"><textarea class="cmgui-text-field-input" id="propSubtitle" placeholder="Введите подпись">${escapeHtml(selected.subtitle)}</textarea></span></label>
     <label class="cmgui-text-field"><span class="cmgui-text-field-label">Цвет</span><span class="cmgui-text-field-wrapper"><input class="cmgui-text-field-input" id="propColor" type="color" value="${normalizeColorValue(selected.color)}"></span></label>
     <label class="cmgui-select"><span class="cmgui-select-label">Подключить к</span><span class="cmgui-select-field"><select class="cmgui-select-native" id="propConnect"><option value="">Выберите блок</option>${state.nodes
       .filter((nodeItem) => nodeItem.id !== selected.id)
@@ -4743,6 +4718,12 @@ function nodeOutputs(nodeItem) {
   if (isScheduleNode(nodeItem)) return scheduleOutputs(nodeItem);
   if (isSegmentNode(nodeItem)) return segmentOutputs(nodeItem);
   if (isConditionNode(nodeItem)) return conditionOutputs(nodeItem);
+  if (nodeItem.kind === "callTransferPbx" && nodeItem.settings?.pbxName) {
+    return [{ key: "failed", label: "Внешняя АТС не ответила", tone: "plain", placeholder: true, icon: "fail" }];
+  }
+  if (nodeItem.kind === "callTransferExtension" && nodeItem.settings?.number) {
+    return [{ key: "failed", label: "На номер не ответили", tone: "plain", placeholder: true, icon: "fail" }];
+  }
   if (isTransferWithFallbackNode(nodeItem)) return transferOutputs(nodeItem);
   return [{ key: "main", label: "" }];
 }
@@ -5543,18 +5524,22 @@ function requestNodeSettingsClose() {
 }
 
 function requestScenarioList() {
+  const leave = () => {
+    if (virtualNumberId) location.assign("./virtual-pbx-numbers/");
+    else showScenarioList();
+  };
   if (settingsNodeId) syncOpenNodeSettingsDraft();
   if (hasUnsavedPageChanges()) {
     window.unsavedChanges.confirm(() => {
       if (settingsNodeId) closeNodeSettings(false);
       closeHoldingSettings();
       discardScenarioChanges();
-      showScenarioList();
+      leave();
     });
     return;
   }
   if (settingsNodeId) closeNodeSettings(false);
-  showScenarioList();
+  leave();
 }
 
 function handleNodeSettingsBackdropClick() {
@@ -5687,7 +5672,7 @@ function renderNodeSettingsTitle(title, canEditTitle) {
   return `<div class="${classes.join(" ")}">
     <h2 id="nodeSettingsTitleText" class="node-settings-title-text" data-tooltip-if-clipped data-tooltip-full="${escapeAttr(title)}">${escapeHtml(title)}</h2>
     ${canEditTitle ? `<button class="node-settings-title-edit" id="nodeSettingsTitleEdit" type="button" title="Переименовать" aria-label="Переименовать">${iconSvg("edit", 16)}</button>` : ""}
-    ${canEditTitle ? `<input class="node-settings-title-input" id="nodeSettingsTitleInput" aria-label="Название операции" value="${escapeAttr(title)}" />` : ""}
+    ${canEditTitle ? `<input class="node-settings-title-input" id="nodeSettingsTitleInput" aria-label="Название операции" placeholder="Введите название" value="${escapeAttr(title)}" />` : ""}
   </div>`;
 }
 
@@ -5698,7 +5683,7 @@ function renderCounter(id, value, { min = 0, max = 9999999 } = {}) {
       ${iconSvg("math-minus-20", 20)}
     </button>
     <div class="cmgui-counter-input-container" style="width: 56px">
-      <input id="${id}" class="cmgui-counter-input" type="text" pattern="\\d*(?:\\.\\d*)?" value="${normalized}" inputmode="numeric" />
+      <input id="${id}" class="cmgui-counter-input" type="text" placeholder="—" pattern="\\d*(?:\\.\\d*)?" value="${normalized}" inputmode="numeric" />
     </div>
     <button class="cmgui-counter-button cmgui-counter-right" type="button" data-cycle-step="1" ${normalized >= max ? "disabled" : ""}>
       ${iconSvg("math-plus-20", 20)}
@@ -5802,7 +5787,7 @@ function renderHoldingMessageCard(message, index, count) {
     </label>
     <div class="response-row holding-delay-row">
       <span class="response-label">Отправить через</span>
-      <input class="response-input" data-holding-delay="${escapeAttr(message.id)}" value="${escapeAttr(message.delay)}" inputmode="numeric" />
+      <input class="response-input" data-holding-delay="${escapeAttr(message.id)}" placeholder="—" value="${escapeAttr(message.delay)}" inputmode="numeric" />
       <div class="segment-control" role="group" aria-label="Единица времени отправки">
         <button class="${message.unit === "seconds" ? "is-active" : ""}" type="button" data-holding-unit="${escapeAttr(message.id)}" data-holding-unit-value="seconds">Секунд</button>
         <button class="${message.unit === "minutes" ? "is-active" : ""}" type="button" data-holding-unit="${escapeAttr(message.id)}" data-holding-unit-value="minutes">Минут</button>
@@ -6119,7 +6104,7 @@ function renderStartSettingsCards(settings, errors = {}) {
     <label class="cmgui-text-field">
       <span class="cmgui-text-field-wrapper ${errors.name ? "is-error" : ""} ${hasStartName ? "" : "is-empty"}">
         <span class="cmgui-text-field-label ${hasStartName ? "cmgui-text-field-label-active" : ""}">Название*</span>
-        <input class="cmgui-text-field-input" id="startScenarioNameInput" value="${escapeAttr(settings.name)}" />
+        <input class="cmgui-text-field-input" id="startScenarioNameInput" placeholder="Введите название" value="${escapeAttr(settings.name)}" />
       </span>
     </label>
     <div class="cmgui-select-container start-channel-select">
@@ -6142,7 +6127,7 @@ function renderStartSettingsCards(settings, errors = {}) {
       <div class="start-finish-time-row">
         <span>Завершать сценарий через</span>
         <span class="cmgui-text-field-wrapper start-hours-field ${errors.finishAfterHours ? "is-error" : ""}">
-          <input class="cmgui-text-field-input" id="startFinishHoursInput" value="${settings.finishAfterHours}" inputmode="numeric" />
+          <input class="cmgui-text-field-input" id="startFinishHoursInput" placeholder="—" value="${settings.finishAfterHours}" inputmode="numeric" />
         </span>
         <div class="segment-control start-finish-unit-control" role="group" aria-label="Единица времени завершения сценария">
           <button class="${settings.finishAfterUnit === "hours" ? "is-active" : ""}" type="button" data-start-finish-unit="hours">Часов</button>
@@ -6319,14 +6304,18 @@ function renderCallDepartmentSwitch(key, label, active, tooltip = "", disabled =
 
 function renderSimpleTransferCard(nodeItem, settings, errors = {}, showHeader = true) {
   const config = SIMPLE_TRANSFER_CONFIG[nodeItem.operationType];
+  const incomingEmployee = nodeItem.kind === "callTransferEmployee";
+  const employees = incomingEmployee
+    ? [...new Set([...CALL_DEPARTMENTS.flatMap(department => department.employees.map(employee => employee.name)), settings.employeeName].filter(Boolean))]
+    : TRANSFER_EMPLOYEES;
   return `<section class="node-settings-card simple-transfer-card">
     ${renderSettingsCardHead("Основные параметры", showHeader)}
-    ${renderSettingsAlert(config.alert)}
+    ${renderSettingsAlert(incomingEmployee ? "Вызов будет направлен выбранному сотруднику. Если сотрудник не ответит, сценарий перейдет к следующей операции." : config.alert)}
     ${
       config.requiredField === "employeeName"
         ? `<div class="employee-picker">
             <div class="employee-select ${errors.employeeName ? "is-error" : ""}">
-              ${renderSimpleSelect("employeeSelect", "Сотрудник*", settings.employeeName || "", TRANSFER_EMPLOYEES.map((name) => [name, name]), settings.employeeDropdownOpen)}
+              ${renderSimpleSelect("employeeSelect", "Сотрудник*", settings.employeeName || "", employees.map((name) => [name, name]), settings.employeeDropdownOpen)}
             </div>
           </div>`
         : ""
@@ -6501,7 +6490,7 @@ function renderConditionGroup(group, index, totalGroups, errors = {}) {
             <label class="cmgui-text-field condition-group-name">
               <span class="cmgui-text-field-wrapper ${groupErrors.name ? "is-error" : ""} ${group.name?.trim() ? "" : "is-empty"}">
                 <span class="cmgui-text-field-label ${group.name?.trim() ? "cmgui-text-field-label-active" : ""}">Название*</span>
-                <input class="cmgui-text-field-input" data-condition-group-name="${escapeAttr(group.id)}" value="${escapeAttr(group.name || "")}" />
+                <input class="cmgui-text-field-input" data-condition-group-name="${escapeAttr(group.id)}" placeholder="Введите название" value="${escapeAttr(group.name || "")}" />
               </span>
             </label>
             <div class="condition-list">
@@ -6582,7 +6571,7 @@ function renderCellCounter(id, value, employeeIndex, { min = 0, max = 9999999 } 
   const normalized = Math.min(max, Math.max(min, sanitizePositiveInteger(value, min)));
   return `<div class="cmgui-counter table-cell-counter" data-counter-min="${min}" data-counter-max="${max}" style="width: 80px">
     <div class="cmgui-counter-input-mini-container">
-      <input id="${id}" class="cmgui-counter-input-mini" type="text" pattern="\\d*(?:\\.\\d*)?" value="${normalized}" inputmode="numeric" data-employee-timeout-index="${employeeIndex}" />
+      <input id="${id}" class="cmgui-counter-input-mini" type="text" placeholder="—" pattern="\\d*(?:\\.\\d*)?" value="${normalized}" inputmode="numeric" data-employee-timeout-index="${employeeIndex}" />
     </div>
     <div class="cmgui-counter-button-wrapper">
       <button class="cmgui-counter-button-mini" type="button" data-employee-timeout-index="${employeeIndex}" data-employee-timeout-step="1" ${normalized >= max ? "disabled" : ""}>${iconSvg("arrow-up", 20)}</button>
@@ -6595,7 +6584,7 @@ function renderResponseTimeout(settings) {
   if (settings.distribution && settings.distribution !== "all") return "";
   return `<div class="response-row">
     <span class="response-label">Ожидание ответа</span>
-    <input class="response-input" id="responseTimeoutInput" value="${settings.responseTimeout}" inputmode="numeric" />
+    <input class="response-input" id="responseTimeoutInput" placeholder="—" value="${settings.responseTimeout}" inputmode="numeric" />
     <div class="segment-control" role="group" aria-label="Единица времени ожидания">
       <button class="${settings.timeoutUnit === "seconds" ? "is-active" : ""}" type="button" data-time-unit="seconds">Секунд</button>
       <button class="${settings.timeoutUnit === "minutes" ? "is-active" : ""}" type="button" data-time-unit="minutes">Минут</button>
@@ -6606,7 +6595,7 @@ function renderResponseTimeout(settings) {
 function renderTransitionDelay(settings) {
   return `<div class="response-row transition-delay-row">
     <span class="response-label">Переход к следующему шагу через</span>
-    <input class="response-input" id="transitionDelayInput" value="${settings.transitionDelay}" inputmode="numeric" />
+    <input class="response-input" id="transitionDelayInput" placeholder="—" value="${settings.transitionDelay}" inputmode="numeric" />
     <div class="segment-control" role="group" aria-label="Единица времени перехода">
       <button class="${settings.timeoutUnit === "seconds" ? "is-active" : ""}" type="button" data-time-unit="seconds">Секунд</button>
       <button class="${settings.timeoutUnit === "minutes" ? "is-active" : ""}" type="button" data-time-unit="minutes">Минут</button>
@@ -6617,7 +6606,7 @@ function renderTransitionDelay(settings) {
 function renderContactWait(settings) {
   return `<div class="response-row contact-wait-row">
     <span class="response-label">Ожидание контактов</span>
-    <input class="response-input" id="contactWaitInput" value="${settings.contactWait}" inputmode="numeric" />
+    <input class="response-input" id="contactWaitInput" placeholder="—" value="${settings.contactWait}" inputmode="numeric" />
     <div class="segment-control" role="group" aria-label="Единица времени ожидания контактов">
       <button class="${settings.timeoutUnit === "seconds" ? "is-active" : ""}" type="button" data-time-unit="seconds">Секунд</button>
       <button class="${settings.timeoutUnit === "minutes" ? "is-active" : ""}" type="button" data-time-unit="minutes">Минут</button>
@@ -6628,7 +6617,7 @@ function renderContactWait(settings) {
 function renderMenuWait(settings) {
   return `<div class="response-row menu-wait-row">
     <span class="response-label">Ожидание нажатия кнопки:</span>
-    <input class="response-input" id="menuWaitInput" value="${settings.waitTime}" inputmode="numeric" />
+    <input class="response-input" id="menuWaitInput" placeholder="—" value="${settings.waitTime}" inputmode="numeric" />
     <div class="segment-control" role="group" aria-label="Единица времени ожидания кнопки">
       <button class="${settings.timeoutUnit === "seconds" ? "is-active" : ""}" type="button" data-time-unit="seconds">Секунд</button>
       <button class="${settings.timeoutUnit === "minutes" ? "is-active" : ""}" type="button" data-time-unit="minutes">Минут</button>
@@ -8290,11 +8279,11 @@ function isCallDepartmentNode(nodeItem) {
 }
 
 function isSimpleTransferNode(nodeItem) {
-  return Boolean(nodeItem?.kind === "transfer" && SIMPLE_TRANSFER_CONFIG[nodeItem.operationType]);
+  return Boolean((nodeItem?.kind === "transfer" || nodeItem?.kind === "callTransferEmployee") && SIMPLE_TRANSFER_CONFIG[nodeItem.operationType]);
 }
 
 function isInfoMessageNode(nodeItem) {
-  return nodeItem?.kind === "message" && nodeItem.operationType === INFO_MESSAGE_OPERATION;
+  return (nodeItem?.kind === "message" || nodeItem?.kind === "callInfoMessage") && nodeItem.operationType === INFO_MESSAGE_OPERATION;
 }
 
 function isContactFormNode(nodeItem) {
@@ -8576,9 +8565,55 @@ function openScenarioCreateModal() {
   nameInput.focus();
 }
 
+async function openIncomingScenarioType(trigger) {
+  const host = document.querySelector("#scenarioTypeHost");
+  if (host.hasAttribute("data-open")) return;
+  host.setAttribute("data-open", "");
+  const styles = document.createElement("link");
+  styles.rel = "stylesheet";
+  styles.href = host.dataset.styles;
+  const ready = new Promise((resolve, reject) => {
+    styles.onload = resolve;
+    styles.onerror = reject;
+  });
+  document.head.prepend(styles);
+  let unmount;
+  function close() {
+    unmount?.();
+    styles.remove();
+    host.removeAttribute("data-open");
+    trigger.focus();
+  }
+  try {
+    const [module] = await Promise.all([import(new URL(host.dataset.module, document.baseURI).href), ready]);
+    unmount = module.mountScenarioTypeModal(host, {
+      onCancel: close,
+      onQuick() {
+        close();
+        location.assign("./simple-call-scenario/");
+      },
+      onBuilder() {
+        close();
+        openScenarioCreateModal();
+      },
+    });
+  } catch {
+    close();
+    window.alert("Не удалось открыть выбор способа создания сценария. Попробуйте ещё раз.");
+  }
+}
+
 function requestScenarioCreateClose() {
-  if (isScenarioCreateDirty()) window.unsavedChanges.confirm(closeScenarioCreateModal);
-  else closeScenarioCreateModal();
+  const close = () => {
+    closeScenarioCreateModal();
+    if (virtualNumberId && PAGE_QUERY.get("create") === "1") location.assign("./virtual-pbx-numbers/");
+    else if (PAGE_QUERY.has("create")) {
+      PAGE_QUERY.delete("create");
+      window.history.replaceState(null, "", "?" + PAGE_QUERY);
+    }
+  };
+  if (isScenarioCreateDirty()) window.unsavedChanges.confirm(close);
+  else close();
 }
 
 function closeScenarioCreateModal() {
@@ -8676,7 +8711,7 @@ function renderScenarioCreateFinishSettings() {
     <div class="start-finish-time-row scenario-create-finish-time-row">
       <span>Завершать через</span>
       <span class="cmgui-text-field-wrapper start-hours-field">
-        <input class="cmgui-text-field-input" id="scenarioCreateFinishHoursInput" value="${escapeAttr(settings.finishAfterHours)}" inputmode="numeric" />
+        <input class="cmgui-text-field-input" id="scenarioCreateFinishHoursInput" placeholder="—" value="${escapeAttr(settings.finishAfterHours)}" inputmode="numeric" />
       </span>
       <div class="segment-control start-finish-unit-control" role="group" aria-label="Единица времени завершения сценария">
         <button class="${settings.finishAfterUnit === "hours" ? "is-active" : ""}" type="button" data-scenario-create-finish-unit="hours">Часов</button>
@@ -8797,6 +8832,24 @@ function createScenarioFromForm(event) {
     channels,
   });
   const scenarioItem = createScenario({ name, channels, startSettings });
+  const assignToNumber = virtualNumberId && PAGE_QUERY.get("create") === "1";
+  if (assignToNumber) {
+    try {
+      window.virtualPbxDirectory.saveScenarioForNumber({
+        ...appState, scenarios: [scenarioItem, ...appState.scenarios], currentScenarioId: scenarioItem.id,
+      }, virtualNumberId, scenarioItem.id);
+    } catch {
+      nameInput.setCustomValidity("Не удалось привязать сценарий к номеру");
+      nameInput.reportValidity();
+      nameInput.setCustomValidity("");
+      return;
+    }
+  }
+  if (PAGE_QUERY.has("create")) {
+    PAGE_QUERY.delete("create");
+    PAGE_QUERY.set("scenario", scenarioItem.id);
+    window.history.replaceState(null, "", "?" + PAGE_QUERY);
+  }
   appState.scenarios.unshift(scenarioItem);
   appState.currentScenarioId = scenarioItem.id;
   state = scenarioItem.board;
@@ -8813,7 +8866,7 @@ function createScenarioFromForm(event) {
   future = [];
   hasUnsavedScenarioChanges = false;
   savedScenario = clone(scenarioItem);
-  persistAppState();
+  if (!assignToNumber) persistAppState();
   closeScenarioCreateModal();
   renderAppShell();
   render();
@@ -8823,6 +8876,10 @@ function createScenarioFromForm(event) {
 function openScenario(scenarioId) {
   const scenarioItem = appState.scenarios.find((item) => item.id === scenarioId);
   if (!scenarioItem) return;
+  if (SECTION_ID === "incoming-calls" && scenarioItem.simpleSettings) {
+    location.assign("./simple-call-scenario/?" + new URLSearchParams({scenario: scenarioId}));
+    return;
+  }
   syncCurrentScenario();
   appState.currentScenarioId = scenarioId;
   state = scenarioItem.board;
@@ -8867,6 +8924,7 @@ function copyScenario(scenarioId) {
   const copy = clone(source);
   copy.id = `scenario-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 6)}`;
   copy.name = `${source.name} копия`;
+  if (copy.simpleSettings) copy.simpleSettings.name = copy.name;
   copy.createdAt = Date.now();
   copy.updatedAt = Date.now();
   appState.scenarios.splice(appState.scenarios.indexOf(source) + 1, 0, copy);
@@ -9039,6 +9097,8 @@ function saveState() {
     updateSaveButton();
     return;
   }
+  const currentScenario = getCurrentScenario();
+  if (currentScenario?.simpleSettings && hasUnsavedScenarioChanges) delete currentScenario.simpleSettings;
   persistState();
   savedScenario = clone(getCurrentScenario() || null);
   hasUnsavedScenarioChanges = false;
@@ -9184,31 +9244,7 @@ function createDemoAppState() {
 }
 
 function createIncomingCallDemoAppState() {
-  const rows = [
-    ["Входящий сценарий для IVR", "+7 (925) 320-37-96", 7],
-    ["ТЕСТ Входящий сценарий для IVR", "+7 (925) 233-10-19, +7 (925) 023-21-56", 10],
-    ["Тестовый Служба поддержки", "+7 (925) 252-14-78", 5],
-    ["Служба поддержки рабочее время", "+7 (925) 152-05-29, +7 (925) 152-77-58", 9],
-    ["Голосовая почта на админов", "—", 0],
-    ["Отдел продаж акции дополнительный сценарий", "+7 (925) 252-14-78, +7 (925) 023-19-57, +7 (925) 023-21-89", 5],
-    ["Отдел продаж основный сценарий", "74953205723", 0],
-    ["Выходные праздничные дни 31 дек - 9 янв", "—", 0],
-  ];
-  return {
-    scenarios: rows.map(([name, assignedNumbers, processed], index) => ({
-      id: `incoming-call-scenario-${index + 1}`,
-      name,
-      assignedNumbers,
-      processed,
-      channels: [],
-      settings: {},
-      board: createInitialBoard([]),
-      createdAt: Date.now() - index * 1000,
-      updatedAt: Date.now() - index * 1000,
-    })),
-    currentScenarioId: null,
-    demoSeeded: true,
-  };
+  return window.virtualPbxDirectory.demoScenarioState(() => createInitialBoard([]));
 }
 
 function createDemoScenario() {

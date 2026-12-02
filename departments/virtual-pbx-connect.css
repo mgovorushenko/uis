@@ -1,0 +1,54 @@
+.virtual-connect-page { width: 760px; }
+.virtual-connect-page > header h1 { white-space: normal; }
+.virtual-connect-form { display: grid; gap: 16px; }
+.virtual-connect-card { display: grid; gap: 16px; margin: 0; }
+.virtual-connect-card h2 { margin: 0; }
+.virtual-connect-field,
+.virtual-connect-selection { width: min(380px, 100%); }
+.virtual-connect-field-with-help {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) 20px;
+  align-items: center;
+  gap: 8px;
+}
+.connect-help { display: grid; place-items: center; height: 24px; }
+.virtual-connect-selection {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--cmgui-color-border-primary, #d6d6d6);
+  border-radius: 12px;
+}
+.virtual-connect-selection p { margin: 0; }
+.virtual-connect-selection table { width: 100%; border-collapse: collapse; }
+.virtual-connect-selection th {
+  font-weight: 400;
+  color: var(--cmgui-color-text-secondary, #8f8f8f);
+  font-size: 11px;
+}
+.virtual-connect-selection td,
+.virtual-connect-selection th { text-align: right; padding: 4px 0 4px 8px; white-space: nowrap; }
+.virtual-connect-selection td:first-child,
+.virtual-connect-selection th:first-child { padding-left: 0; text-align: left; }
+.virtual-connect-selection tbody tr + tr { border-top: 1px solid var(--cmgui-color-border-secondary, #ededed); }
+.virtual-connect-total {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.virtual-connect-sip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto 100px;
+  align-items: baseline;
+  gap: 8px;
+}
+.virtual-connect-password { width: calc((100% - 146px) / 2); min-width: 160px; max-width: 100%; }
+.virtual-connect-form footer { display: flex; gap: 8px; }
+
+@media (max-width: 610px) {
+  .virtual-connect-sip { grid-template-columns: 1fr; }
+  .virtual-connect-sip > span { display: none; }
+  .virtual-connect-password { width: 100%; }
+  .virtual-connect-selection { overflow-x: auto; }
+}

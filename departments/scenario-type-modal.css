@@ -1,0 +1,32 @@
+.virtual-scenario-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.virtual-scenario-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 16px;
+  border: 1px solid #d6d6d6;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.virtual-scenario-mode.is-selected { border-color: var(--cmgui-color-border-success, #49b880); }
+.virtual-mode-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  font-weight: 500;
+}
+.virtual-mode-header .virtual-mode-radio { margin: 0 5px 0 auto; }
+.virtual-mode-radio .cmgui-radio-input:focus-visible + .cmgui-radio-inner {
+  border-radius: 50%;
+  outline: 2px solid var(--cmgui-color-border-accent, #49b880);
+  outline-offset: 3px;
+}
+.virtual-mode-preview { position: relative; display: block; aspect-ratio: 228 / 142; overflow: hidden; background: #f2f2f2; }
+.virtual-mode-preview img { position: absolute; width: 141.5%; max-width: none; left: -6.48%; top: -20.77%; }
+.virtual-mode-preview.is-cropped img { width: 100.21%; left: -.11%; top: 0; }
+
+@media (max-width: 620px) {
+  .virtual-scenario-modes { grid-template-columns: 1fr; }
+  .virtual-mode-preview { max-height: 142px; }
+}

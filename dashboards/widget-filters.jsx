@@ -39,7 +39,7 @@ function FilterEditor({ existing, filters, onApply, onClose }) {
             {definition?.values?.map((value) => <List.Option key={value} value={value}>{value}</List.Option>)}
           </Select>
         ) : (
-          <TextField label="Значение" required disabled={unary} value={draft.value}
+          <TextField label="Значение" placeholder="Введите значение" required disabled={unary} value={draft.value}
             onChange={(event) => setDraft({ ...draft, value: event.target.value })} />
         )}
       </div>

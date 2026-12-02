@@ -1,5 +1,5 @@
-import React, {useId} from 'react';
-import {Button, Icon, List, Radio, RadioGroup, Select, TextField, Typography} from '@comagic/ui';
+import React from 'react';
+import {Button, Icon, List, Select, TextField, Typography} from '@comagic/ui';
 import {Notice, formatHint} from './form-controls.jsx';
 import {outboundPhones} from './external-pbx-data.js';
 
@@ -8,7 +8,7 @@ const regionalFamiliarHint = 'Клиент увидит знакомый ном�
 const modes = {
   fixed: {label: 'Фиксированный номер'},
   familiar: {
-    label: 'Знакомый номер',
+    label: 'Знакомый клиенту номер',
     hint: familiarHint,
     fallback: 'Если знакомого номера нет, отображать номер по умолчанию:',
     selectedLabel: 'Разрешенные номера',
@@ -42,20 +42,22 @@ const scopes = [
   ['all', 'Все номера компании'],
   ['selected', 'Только выбранные номера'],
   ['regions', 'Выбранные номера по регионам'],
+  ['list', 'Список исходящих номеров'],
 ];
 const scopeLabels = {
-  'familiar:all': 'Из каких номеров выбирать:',
-  'random:regions': 'Какие номера можно показывать клиенту при звонке с SIP-номера:',
+  'familiar:all': 'Из каких номеров выбирать',
+  'random:regions': 'Какие номера можно показывать клиенту при звонке с SIP-номера',
 };
 const regions = ['г. Москва', 'г. Санкт-Петербург', 'Московская область', 'Ленинградская область',
   'Краснодарский край', 'Республика Татарстан', 'Свердловская область', 'Новосибирская область'];
 
-export function hasOutgoingErrors(rules) {
+export function hasOutgoingErrors(rules, numberLists) {
   if (rules.mode === 'fixed') return !rules.fixedPhone;
   if (rules.mode === 'trunk' || rules.scope === 'all') {
     return Boolean(modes[rules.mode]?.fallback && !rules.defaultPhone);
   }
   if (rules.scope === 'selected') return !rules.allowedPhones.length;
+  if (rules.scope === 'list') return !numberLists.some(list => list.id === rules.numberListId && list.phones.length);
   return !rules.otherRegionPhones.length || rules.regionRules.some(row => !row.region || !row.phones.length);
 }
 
@@ -110,11 +112,12 @@ function RegionRows({rows, otherPhones, phones, attempted, onRowsChange, onOther
   </div>;
 }
 
-export default function OutgoingCallRules({rules, onChange, attempted, allowTrunk}) {
-  const scopeLabelId = useId();
+export default function OutgoingCallRules({rules, onChange, attempted, allowTrunk, numberLists}) {
   const {mode, scope, fixedPhone, defaultPhone, allowedPhones, regionRules, otherRegionPhones} = rules;
   const choices = Object.entries(modes).filter(([value]) => allowTrunk || value !== 'trunk');
   const rule = modes[mode];
+  const listOptions = numberLists.filter(list => list.phones.length).map(list => ({value: list.id, label: list.name}));
+  const selectedList = listOptions.find(list => list.value === rules.numberListId);
   const showScopes = mode !== 'fixed' && mode !== 'trunk';
   const showFallback = Boolean(rule.fallback && (scope === 'all' || mode === 'trunk'));
   const phones = [...new Set([
@@ -132,12 +135,17 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
       error={attempted && !fixedPhone ? 'Выберите номер' : undefined} onChange={value => field('fixedPhone', value)}/>}
     {rule.hint && <Notice blue>{rule.hint}</Notice>}
     {showScopes && <>
-      <div className="pbx-stack pbx-outgoing-scope" role="group" aria-labelledby={scopeLabelId}>
-        <Typography id={scopeLabelId}>{scopeLabels[`${mode}:${scope}`] ?? 'Какие номера можно показывать клиенту:'}</Typography>
-        <RadioGroup className="pbx-outgoing-radios" value={scope} onChange={event => field('scope', event.target.value)}>
-          {scopes.map(([value, label]) => <Radio key={value} value={value}>{label}</Radio>)}
-        </RadioGroup>
-      </div>
+      <RuleSelect label={scopeLabels[`${mode}:${scope}`] ?? 'Какие номера можно показывать клиенту'}
+        value={scope} options={scopes.map(([value, label]) => ({value, label}))}
+        onChange={value => field('scope', value)}/>
+      {scope === 'list' && <>
+        <RuleSelect label="Список исходящих номеров" placeholder="Выберите список" value={selectedList?.value} options={listOptions}
+          error={attempted && !selectedList ? 'Выберите список исходящих номеров' : undefined}
+          onChange={value => field('numberListId', value)}/>
+        {listOptions.length === 0
+          ? <Notice>{'Добавьте список в разделе «'}<a className="text-link" href="../outgoing-number-lists/">Списки исходящих номеров</a>».</Notice>
+          : rule.selectedHint && <Notice>{rule.selectedHint}</Notice>}
+      </>}
       {scope === 'selected' && <>
         <RuleSelect label={rule.selectedLabel ?? 'Разрешенные для отображения номера'} value={allowedPhones} options={phones} multiple
           error={attempted && !allowedPhones.length ? 'Выберите хотя бы один номер' : undefined}

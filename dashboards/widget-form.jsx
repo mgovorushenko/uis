@@ -40,7 +40,7 @@ function EditableTitle({ title, onChange }) {
       <button className="node-settings-title-edit" type="button" aria-label="Переименовать" onClick={() => setDraft(title)}>
         <Icon component="Edit16" type="secondary" aria-hidden="true" />
       </button>
-      {draft !== null && <input ref={input} autoFocus className="node-settings-title-input" aria-label="Название виджета" maxLength={120}
+      {draft !== null && <input ref={input} autoFocus className="node-settings-title-input" aria-label="Название виджета" placeholder="Введите название" maxLength={120}
         value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={finish}
         onKeyDown={(event) => {
           if (event.key === "Enter") { event.preventDefault(); finish(); }

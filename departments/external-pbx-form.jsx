@@ -2,7 +2,8 @@ import React, {useEffect, useState} from 'react';
 import {flushSync} from 'react-dom';
 import {Button, Icon, List, Select, Switch, TextField, Typography} from '@comagic/ui';
 import {DialLimitCounter, Hint, Notice, formatHint, ico} from './form-controls.jsx';
-import {connectionMethods} from './external-pbx-data.js';
+import {connectionMethods, externalEmployeeName} from './external-pbx-data.js';
+import {loadOutgoingNumberLists, outgoingListsKey} from './outgoing-number-lists-data.js';
 import OutgoingCallRules, {hasOutgoingErrors} from './external-pbx-outgoing.jsx';
 
 const server = 'pbx.example.test';
@@ -89,10 +90,10 @@ function IpRows({rows, onChange, label, attempted, errors}) {
     {rows.map((row, index) => {
       const {host, port, duplicate} = errors[index];
       return <div className="pbx-ip-fields" key={index}>
-        <TextField label={label} required width="100%" value={row.host}
+        <TextField label={label} placeholder="Введите IP-адрес" required width="100%" value={row.host}
           {...fieldError((attempted && host) || duplicate)}
           onChange={event => onChange(replaceRow(rows, index, {...row, host: event.target.value}))}/>
-        <TextField label="Порт" required width="100%" value={row.port} inputMode="numeric"
+        <TextField label="Порт" placeholder="Например, 5060" required width="100%" value={row.port} inputMode="numeric"
           {...fieldError(attempted && port)}
           onChange={event => onChange(replaceRow(rows, index, {...row, port: limitPort(event.target.value)}))}/>
         <IconButton label="Удалить IP-адрес" icon={<Icon component="Cancel20" disabled={!canRemove}/>} disabled={!canRemove}
@@ -118,7 +119,7 @@ function getEmployeeErrors(rows, extension) {
     return {
       overlap: overlap.length ? 'Пересекается с ' + [...new Set(overlap)].join(', ') : '',
       number: !row.number ? 'Укажите номер' : !validRange(row.number) ? 'Введите номер или диапазон, например 4XX' : '',
-      description: !row.description.trim() ? 'Укажите имя внешнего сотрудника' : '',
+      description: !externalEmployeeName(row.description) ? 'Укажите имя внешнего сотрудника' : '',
     };
   });
 }
@@ -128,10 +129,10 @@ function EmployeeRows({rows, onChange, attempted, errors}) {
     {rows.map((row, index) => {
       const {number, description, overlap} = errors[index];
       return <div className="pbx-employee-fields" key={row.id}>
-        <TextField label="Номер" required value={row.number} width="100%"
+        <TextField label="Номер" placeholder="Введите номер" required value={row.number} width="100%"
           {...fieldError((attempted && number) || overlap)}
           onChange={event => onChange(replaceRow(rows, index, {...row, number: normalizeRange(event.target.value)}))}/>
-        <TextField label="Внешний сотрудник" required width="100%" value={row.description} clearable
+        <TextField label="Внешний сотрудник" placeholder="Введите имя сотрудника" required width="100%" value={row.description ?? ''} clearable
           {...fieldError(attempted && description)}
           onClear={() => onChange(replaceRow(rows, index, {...row, description: ''}))}
           onChange={event => onChange(replaceRow(rows, index, {...row, description: event.target.value}))}/>
@@ -148,12 +149,22 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
   const [form, setForm] = useState(initial);
   const [attempted, setAttempted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [numberLists, setNumberLists] = useState(loadOutgoingNumberLists);
   const [login, trunk, uri] = connectionMethods.map(method => form.method === method);
   const dirty = JSON.stringify(initial) !== JSON.stringify(form);
   const field = (key, value) => setForm(current => ({...current, [key]: value}));
   const close = () => dirty ? window.unsavedChanges.confirm(onClose) : onClose();
 
   useEffect(() => window.unsavedChanges.guardNavigation(() => dirty), [dirty]);
+
+  useEffect(() => {
+    function syncLists(event) {
+      if (event.key === outgoingListsKey || event.key === null) setNumberLists(loadOutgoingNumberLists());
+    }
+
+    window.addEventListener('storage', syncLists);
+    return () => window.removeEventListener('storage', syncLists);
+  }, []);
 
   async function copy(value) {
     try {
@@ -187,7 +198,7 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
   const inboundErrors = trunk && form.splitIp ? getIpErrors(form.inbound, form.outbound) : [];
   const endpointErrors = trunk ? getIpErrors(form.splitIp ? form.outbound : form.endpoints) : [];
   const employeeErrors = uri ? [] : getEmployeeErrors(form.employees, form.extension);
-  const valid = ![nameError, uri && uriError, passwordError, extensionError, !uri && hasOutgoingErrors(form.outgoing)].some(Boolean)
+  const valid = ![nameError, uri && uriError, passwordError, extensionError, !uri && hasOutgoingErrors(form.outgoing, numberLists)].some(Boolean)
     && ![...inboundErrors, ...endpointErrors, ...employeeErrors].some(errors => Object.values(errors).some(Boolean));
 
   function submit(event) {
@@ -214,7 +225,7 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
     <form onSubmit={submit} noValidate>
       <section className="card pbx-stack">
         <h2>Основные параметры</h2>
-        <TextField label="Название" required width={340} value={form.name}
+        <TextField label="Название" placeholder="Введите название" required width={340} value={form.name}
           {...fieldError(attempted && nameError)} onChange={event => field('name', event.target.value)}/>
         <ConnectionMethodSelect value={form.method} onChange={changeMethod}/>
         {!uri && <table className="pbx-connection-details" aria-label="Данные подключения">
@@ -225,7 +236,7 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
         </table>}
         {login && <>
           <div className="pbx-inline">
-            <TextField label="Пароль" required value={form.password} type={showPassword ? 'text' : 'password'} width={340} readOnly
+            <TextField label="Пароль" placeholder="Сгенерируйте пароль" required value={form.password} type={showPassword ? 'text' : 'password'} width={340} readOnly
               {...fieldError(attempted && passwordError)}
               suffix={<IconButton label={showPassword ? 'Скрыть пароль' : 'Показать пароль'} type="ghost" size="extrasmall"
                 icon={pbxIcon(showPassword ? 'hide_20' : 'show_20')} onClick={() => setShowPassword(!showPassword)}/>}/>
@@ -273,13 +284,13 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
           </div>
         </div>}
         <div className="pbx-inline">
-          <TextField label="Внутренний номер для звонков в АТС" value={form.extension} width={340} inputMode="numeric"
+          <TextField label="Внутренний номер для звонков в АТС" placeholder="Введите внутренний номер" value={form.extension} width={340} inputMode="numeric"
             {...fieldError(attempted && extensionError)}
             onChange={event => field('extension', event.target.value.replace(/\D/g, ''))}/>
           <Info label="О внутреннем номере АТС" text="По этому внутреннему номеру можно позвонить в стороннюю АТС."/>
         </div>
         {!uri && <OutgoingCallRules rules={form.outgoing} attempted={attempted}
-          allowTrunk={trunk} onChange={value => field('outgoing', value)}/>}
+          allowTrunk={trunk} numberLists={numberLists} onChange={value => field('outgoing', value)}/>}
       </section>
 
       {!uri && <section className="card pbx-stack">

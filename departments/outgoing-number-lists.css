@@ -1,0 +1,32 @@
+.outgoing-number-list-page.department-page > header {
+  margin-bottom: var(--cmgui-spacing-4);
+}
+.outgoing-number-list-page > header h1 {
+  white-space: normal;
+}
+.outgoing-number-list-fields {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cmgui-spacing-4);
+}
+.outgoing-number-list-fields .cmgui-select-container {
+  width: 100%;
+  max-width: 100%;
+}
+.outgoing-number-list-fields .cmgui-select {
+  max-width: 100%;
+}
+.outgoing-number-list-actions {
+  display: flex;
+  gap: var(--cmgui-spacing-3);
+  margin-top: var(--cmgui-spacing-5);
+}
+.outgoing-number-list-table {
+  border-radius: var(--cmgui-border-radius-large);
+  background: var(--cmgui-color-bg-main-white);
+  overflow: hidden;
+}
+.outgoing-number-list-empty {
+  min-height: max(340px, calc(100dvh - 92px));
+}

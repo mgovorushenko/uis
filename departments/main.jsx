@@ -7,7 +7,13 @@ import DepartmentList from './department-list.jsx';
 import DialingPreview from './dialing-preview.jsx';
 import ExternalEmployees from './external-employees.jsx';
 import ExternalPbx from './external-pbx.jsx';
-import PrototypeSidebar from './prototype-sidebar.jsx';
+import OutgoingNumberLists from './outgoing-number-lists.jsx';
+import VirtualPbxNumbers from './virtual-pbx-numbers.jsx';
+import VirtualPbxConnect from './virtual-pbx-connect.jsx';
+import SimpleScenarioPage from './simple-call-scenario.jsx';
+import ScenarioTypeModal from './scenario-type-modal.jsx';
+import {externalPbxEmployees} from './external-pbx-data.js';
+import {demoDepartmentDirectory, demoEmployees as seed, demoExternalPbx, departmentStorageKey as storageKey, withDemoPbxGroups} from './department-defaults.js';
 import GroupForm, {blankGroup, validGroup} from './group-form.jsx';
 import {Choice, DialLimitCounter, Hint as Tooltip, Notice, PercentCounter, equalShares, formatHint, ico} from './form-controls.jsx';
 import {departmentReferences, replaceDepartmentReferences} from './scenario-references.js';
@@ -16,25 +22,12 @@ import './list.css';
 import './dialing-preview.css';
 
 const modes=['По приоритету','Одновременно всем','По очереди','Равномерно','По процентам','Веерный обзвон'];
-const demoExternalPbx = 'Название внешней АТС';
-const seed=[['Демо-сотрудник 01',['ВАТС','ОМНИ','Контакт-центр']],['Демо-сотрудник 02',['ВАТС','ОМНИ','Контакт-центр']],['Демо-сотрудник 03',[],demoExternalPbx],['Демо-сотрудник 04',['ВАТС','Контакт-центр']],['Демо-сотрудник 05',['ОМНИ']],['Демо-сотрудник 06',[]],['Демо-сотрудник 07',['ВАТС']],['Демо-сотрудник 08',['ОМНИ','Контакт-центр']]].map(([name,licenses,external],i)=>({id:String(i+1),name,licenses,external,number:String(1001+i),phone:'+0 (000) 000-00-'+String(40+i),rule:i%2?'По очереди':'Одновременно',seconds:i%2?10:30}));
 const employeeSources = ['Сотрудники компании', 'Внешние сотрудники'];
 const demoManagerIds = new Set(['1', '2', '4', '5']);
 const canReceiveCalls = employee => Boolean(employee.external) || employee.licenses.includes('ВАТС');
 const availableLines = 3;
 const blank=()=>({id:null,name:'',members:[],mode:modes[0],time:'15',interval:'5',max:availableLines,criterion:'Количество звонков',period:'1',unit:'ч',missed:true,manager:'',extension:'',shares:{}});
-const storageKey = 'uis-departments-v1';
-const demoDepartments = [
- ['Отдел консалтинга', '7443', ['7','1','2'], '2'],
- ['Отдел продаж', '', ['1','2','3'], ''],
- ['Бухгалтерия', '', ['7','1','2'], ''],
- ['Маркетинг', '4567', ['1','2','4'], '4'],
- ['Топ менеджеры', '', ['2','4','1'], '2'],
- ['Администраторы', '', [], ''],
- ['Служба поддержки', '8901', ['7','1','3'], ''],
-].map(([name, extension, members, manager], index) => ({
- ...blank(), id:'demo-' + (index + 1), name, extension, members, manager,
-}));
+const demoDepartments = demoDepartmentDirectory.map(department=>({...blank(), ...department}));
 
 function departmentRoute(departments) {
  const hash = location.hash;
@@ -46,8 +39,7 @@ function departmentRoute(departments) {
 
 function initial() {
  try {
-  const data = JSON.parse(localStorage.getItem(storageKey));
-  if (!data) return {employees:seed,departments:demoDepartments};
+  const data = withDemoPbxGroups(JSON.parse(localStorage.getItem(storageKey)) ?? {employees:seed,departments:demoDepartments});
   const employees = data.employees.map(employee =>
    employee.external ? {
     ...employee,
@@ -55,8 +47,9 @@ function initial() {
     external:employee.id==='3'&&employee.external==='Внешняя АТС' ? demoExternalPbx : employee.external,
    } : employee
   );
-  const departments = data.departments.map(d=>({...d,mode:d.mode==='По кругу'?'По очереди':d.mode==='Одновременно'?'Одновременно всем':d.mode}));
-  return {employees, departments};
+  const departments = data.departments.map(d=>d.kind==='group' ? {...blankGroup(), ...d}
+   : {...d,mode:d.mode==='По кругу'?'По очереди':d.mode==='Одновременно'?'Одновременно всем':d.mode});
+  return {...data, employees, departments};
  } catch {
   return {employees:seed,departments:[]};
  }
@@ -96,6 +89,11 @@ function EmployeePickerDetails({employee}) {
 
 function App(){
  const [db,setDb]=useState(initial);
+ const [externalDirectory] = useState(() => externalPbxEmployees().map(employee => ({
+  id:employee.id, name:employee.description, external:employee.pbx, number:employee.extension,
+  pbxMethod:employee.method, licenses:[], rule:'Одновременно', seconds:30,
+ })));
+ const directoryEmployees = [...db.employees.filter(employee=>employee.id!=='3'), ...externalDirectory];
  const [form,setForm]=useState(()=>departmentRoute(db.departments).form);
  const [view,setView]=useState(()=>departmentRoute(db.departments).view);
  const [listTab,setListTab]=useState(()=>location.hash==='#groups'||form.kind==='group'?1:0);
@@ -106,8 +104,8 @@ function App(){
  useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify(db));setStorageError(false);}catch{setStorageError(true);}},[db]);
  useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(''),3500);return()=>clearTimeout(t);}},[toast]);
  const update=(key,value)=>setForm(f=>({...f,[key]:value}));
- const employees=form.members.map(id=>db.employees.find(e=>e.id===id)).filter(Boolean);
- const managerOptions = db.employees
+ const employees=form.members.map(id=>directoryEmployees.find(e=>e.id===id)).filter(Boolean);
+ const managerOptions = directoryEmployees
   .filter(employee => demoManagerIds.has(employee.id) || employee.id === form.manager)
   .map(employee => ({value:employee.id, label:employee.name, disabled:!demoManagerIds.has(employee.id)}));
  const external = form.kind==='external';
@@ -121,7 +119,7 @@ function App(){
  const concurrentCalls = Math.max(1, Math.min(form.max ?? availableLines, maxConcurrentCalls));
  const atLineLimit = callParticipants.length > availableLines && concurrentCalls === availableLines;
  const invalidTime = callParticipants.length > 0 && !/^0*[1-9]\d*$/.test(form.time);
- const pickerEmployees = db.employees.filter(employee =>
+ const pickerEmployees = directoryEmployees.filter(employee =>
   Boolean(employee.external) === (source === employeeSources[1]) &&
   employee.name.toLowerCase().includes(query.toLowerCase())
  );
@@ -141,7 +139,7 @@ function App(){
  function setMembers(ids) {
   setForm(current=>{
    const disabled = (current.disabledMembers ?? []).filter(id=>ids.includes(id));
-   const eligible = db.employees.filter(employee=>ids.includes(employee.id)&&canReceiveCalls(employee));
+   const eligible = directoryEmployees.filter(employee=>ids.includes(employee.id)&&canReceiveCalls(employee));
    const active = eligible.filter(employee=>!disabled.includes(employee.id));
    const changed = active.length!==callParticipants.length||active.some(employee=>!callParticipants.some(previous=>previous.id===employee.id));
    return {
@@ -222,7 +220,7 @@ function App(){
   const nextDb = {...db, departments};
   let rollback;
   try {
-   rollback = replaceDepartmentReferences(localStorage, affectedNames, replacement, db.employees, replaceRecipients);
+   rollback = replaceDepartmentReferences(localStorage, affectedNames, replacement, directoryEmployees, replaceRecipients);
    localStorage.setItem(storageKey, JSON.stringify(nextDb));
   } catch {
    try { rollback?.(); } catch {}
@@ -339,7 +337,7 @@ function App(){
     const active = available&&!disabledMembers.includes(employee.id);
     const channels = call===chats?'звонков и чатов':call?'звонков':'чатов';
     const availability = `${external?'Номер':'Сотрудник'} ${active?'доступен':'недоступен'} для приёма входящих ${channels}`;
-    const owner = external ? db.employees.find(item=>item.id===employee.employeeId)?.name : '';
+    const owner = external ? directoryEmployees.find(item=>item.id===employee.employeeId)?.name : '';
     return <tr key={employee.id}
      onDragOver={canReorder?event=>{if(drag.current) event.preventDefault();}:undefined}
      onDrop={canReorder?event=>{event.preventDefault();reorder(drag.current,employee.id);drag.current=null;}:undefined}>
@@ -387,24 +385,24 @@ function App(){
    <button className="field-info" aria-label="О руководителе отдела">{ico('info_20')}</button>
   </Tooltip>
  </div>;
- const extensionField = <TextField label="Внутренний номер" width={340} inputMode="numeric" value={form.extension} onChange={e=>update('extension',e.target.value.replace(/[^0-9]/g,''))}/>;
- const nameField = <TextField id="departmentName" label="Название" required width={340} value={form.name} onChange={e=>update('name',e.target.value)} validation={attempt&&!form.name.trim()?'error':undefined}/>;
- return <><PrototypeSidebar/>
+ const extensionField = <TextField label="Внутренний номер" placeholder="Введите внутренний номер" width={340} inputMode="numeric" value={form.extension} onChange={e=>update('extension',e.target.value.replace(/[^0-9]/g,''))}/>;
+ const nameField = <TextField id="departmentName" label="Название" placeholder="Введите название" required width={340} value={form.name} onChange={e=>update('name',e.target.value)} validation={attempt&&!form.name.trim()?'error':undefined}/>;
+ return <><prototype-rail/>
  <main className={view==='list'?'department-page department-list-page':'department-page'}>
  {view==='list'?(
-  <DepartmentList tab={listTab} onTabChange={changeListTab} departments={db.departments} employees={db.employees} references={departmentReferences(localStorage)}
+  <DepartmentList tab={listTab} onTabChange={changeListTab} departments={db.departments} employees={directoryEmployees} references={departmentReferences(localStorage)}
    onAdd={newDepartment} onEdit={editDepartment} onDelete={deleteDepartment}
    storageError={storageError&&<Notice error>Не удалось сохранить данные в браузере. Проверьте доступность локального хранилища.</Notice>}/>
  ):form.kind==='group'?(
-  <GroupForm form={form} setForm={setForm} employees={db.employees} attempt={attempt} onSave={saveGroup}
+  <GroupForm form={form} setForm={setForm} employees={directoryEmployees} attempt={attempt} onSave={saveGroup}
    onCancel={cancel} storageError={storageError}/>
  ):<>
  <header><button className="back" aria-label="Назад к отделам" onClick={cancel}>{ico('arrow-left-16')}</button><h1>{external?'Настройки внешнего отдела':form.id?'Редактирование отдела':'Добавление отдела'}</h1></header>
  {storageError&&<Notice error>Не удалось сохранить данные в браузере. Проверьте доступность локального хранилища.</Notice>}
  {external&&<section className="card additional"><h2>Основные данные</h2>{nameField}{managerField}{extensionField}</section>}
  <section className="card"><h2>{external?'Список номеров':'Основные параметры'}</h2>{!external&&<div className="additional">{nameField}{managerField}{extensionField}</div>}
- {routingEmployees.length>0&&<><div className="controls department-routing"><Choice width={200} label="Порядок дозвона" value={form.mode} onChange={v=>update('mode',v)} options={modes} required/><TextField id="departmentRingTime" label="Дозвон, сек" inputMode="numeric" required width={132} value={form.time} onChange={e=>update('time',e.target.value.replace(/[^0-9]/g,''))} validation={attempt&&invalidTime?'error':undefined}/><DialingPreview mode={form.mode}/></div><Notice>{modeText()}</Notice>
- {stat&&<><div className="controls statistics"><Choice label="Учитывать" value={form.criterion} onChange={v=>update('criterion',v)} options={['Количество звонков','Длительность звонков']} width={340} required/><div className="statistics-period"><span>За период</span><TextField type="number" min={1} max={999} width={64} value={form.period} onChange={e=>update('period',e.target.value)} validation={Number(form.period)<1?'error':undefined}/><Choice value={form.unit} onChange={v=>update('unit',v)} options={[{value:'ч',label:'Часы'},{value:'дн.',label:'Дни'},{value:'мес.',label:'Месяцы'}]} width={120} required/></div></div>{form.criterion==='Количество звонков'&&<div className="statistics-checkbox"><Checkbox label="Учитывать пропущенные звонки" checked={form.missed} onChange={()=>update('missed',!form.missed)}/></div>}</>}
+ {routingEmployees.length>0&&<><div className="controls department-routing"><Choice width={200} label="Порядок дозвона" value={form.mode} onChange={v=>update('mode',v)} options={modes} required/><TextField id="departmentRingTime" label="Дозвон, сек" placeholder="Например, 15" inputMode="numeric" required width={132} value={form.time} onChange={e=>update('time',e.target.value.replace(/[^0-9]/g,''))} validation={attempt&&invalidTime?'error':undefined}/><DialingPreview mode={form.mode}/></div><Notice>{modeText()}</Notice>
+ {stat&&<><div className="controls statistics"><Choice label="Учитывать" value={form.criterion} onChange={v=>update('criterion',v)} options={['Количество звонков','Длительность звонков']} width={340} required/><div className="statistics-period"><span>За период</span><TextField type="number" placeholder="—" min={1} max={999} width={64} value={form.period} onChange={e=>update('period',e.target.value)} validation={Number(form.period)<1?'error':undefined}/><Choice value={form.unit} onChange={v=>update('unit',v)} options={[{value:'ч',label:'Часы'},{value:'дн.',label:'Дни'},{value:'мес.',label:'Месяцы'}]} width={120} required/></div></div>{form.criterion==='Количество звонков'&&<div className="statistics-checkbox"><Checkbox label="Учитывать пропущенные звонки" checked={form.missed} onChange={()=>update('missed',!form.missed)}/></div>}</>}
  {limitsConcurrency&&callParticipants.length>0&&(
   <div className="controls capacity">
    {fanMode&&<Choice label="Звонить следующему через" value={form.interval} onChange={v=>update('interval',v)}
@@ -442,14 +440,22 @@ function App(){
  {!external&&callParticipants.length>0&&<Notice blue>Дозвон на номера каждого сотрудника выполняется по его личным настройкам.<br/><button className="text-link" onClick={()=>setModal('numbers')}>Посмотреть номера и правила дозвона</button></Notice>}
  </section><footer><Button onClick={save}>Сохранить</Button><Button theme="secondary" type="outline" onClick={cancel}>Отменить</Button></footer></>}
  </main>
- <Modal visible={modal==='employees'} title="Добавление сотрудника в отдел" width={800} onCancel={()=>setModal('')} onOk={()=>{setMembers(picked);setModal('');}} okText="Добавить" cancelText="Отменить"><div className="picker"><div className="picker-source"><div className="picker-toolbar">{searchOpen?<TextField placeholder="Поиск сотрудника" value={query} onChange={e=>setQuery(e.target.value)} width="100%"/>:<Choice value={source} onChange={setSource} options={employeeSources} width="100%" required/>}<button className="icon-button" aria-label={searchOpen?"Закрыть поиск":"Поиск сотрудника"} onClick={()=>{setSearchOpen(!searchOpen);setQuery('');}}>{searchOpen?ico('cancel_20'):ico('search_16')}</button></div><div className="picker-list">{searchOpen&&query.trim()&&pickerEmployees.length===0&&<Typography className="picker-no-results" variant="body" type="secondary" role="status">Ничего не найдено</Typography>}{pickerEmployees.map(e=><div className="picker-person" key={e.id}><Checkbox checked={picked.includes(e.id)} onChange={()=>setPicked(p=>p.includes(e.id)?p.filter(id=>id!==e.id):[...p,e.id])} label={<span className="picker-person-text"><span>{e.name}</span><EmployeePickerDetails employee={e}/></span>}/><button className="icon-button employee-edit" aria-label={"Редактировать сотрудника: "+e.name} onClick={()=>setToast('Окно с редактированием сотрудника')}>{ico('settings_20')}</button></div>)}</div>{source===employeeSources[0]&&<Button className="picker-create" theme="secondary" type="ghost" prefix={ico('add_20')} onClick={()=>setToast('Окно с добавлением нового сотрудника')}>Добавить нового сотрудника</Button>}</div><div className={`picker-selection${picked.length ? '' : ' is-empty'}`}>{!picked.length ? <p className="picker-empty">Выберите сотрудников в списке слева, чтобы добавить их в отдел</p> : <><div className="selection-heading">Выбранные сотрудники <span className="muted">Всего: {picked.length}</span></div>{picked.map((id,i)=><div className="selected-person" key={id} onDragOver={ev=>{if(pickedDrag.current)ev.preventDefault();}} onDrop={ev=>{ev.preventDefault();movePicked(pickedDrag.current,id);pickedDrag.current=null;}}><div className="selected-priority"><button className="icon-button drag" draggable aria-label={'Переместить: '+db.employees.find(e=>e.id===id)?.name} title="Перетащите или используйте стрелки вверх и вниз" onDragStart={ev=>{pickedDrag.current=id;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',id);}} onDragEnd={()=>{pickedDrag.current=null;}} onKeyDown={ev=>{if(ev.key==='ArrowUp'&&i>0){ev.preventDefault();movePicked(id,picked[i-1]);}if(ev.key==='ArrowDown'&&i<picked.length-1){ev.preventDefault();movePicked(picked[i+1],id);}}}>{ico('drag-and-drop_20')}</button><span className="badge">{i+1}</span></div><EmployeeName employee={db.employees.find(e=>e.id===id)}/><button className="icon-button" aria-label={"Убрать из выбранных: "+db.employees.find(e=>e.id===id)?.name} onClick={()=>setPicked(p=>p.filter(x=>x!==id))}>{ico('cancel_16')}</button></div>)}</>}</div></div></Modal>
+ <Modal visible={modal==='employees'} title="Добавление сотрудника в отдел" width={800} onCancel={()=>setModal('')} onOk={()=>{setMembers(picked);setModal('');}} okText="Добавить" cancelText="Отменить"><div className="picker"><div className="picker-source"><div className="picker-toolbar">{searchOpen?<TextField placeholder="Поиск сотрудника" value={query} onChange={e=>setQuery(e.target.value)} width="100%"/>:<Choice value={source} onChange={setSource} options={employeeSources} width="100%" required/>}<button className="icon-button" aria-label={searchOpen?"Закрыть поиск":"Поиск сотрудника"} onClick={()=>{setSearchOpen(!searchOpen);setQuery('');}}>{searchOpen?ico('cancel_20'):ico('search_16')}</button></div><div className="picker-list">{searchOpen&&query.trim()&&pickerEmployees.length===0&&<Typography className="picker-no-results" variant="body" type="secondary" role="status">Ничего не найдено</Typography>}{pickerEmployees.map(e=><div className="picker-person" key={e.id}><Checkbox checked={picked.includes(e.id)} onChange={()=>setPicked(p=>p.includes(e.id)?p.filter(id=>id!==e.id):[...p,e.id])} label={<span className="picker-person-text"><span>{e.name}</span><EmployeePickerDetails employee={e}/></span>}/><button className="icon-button employee-edit" aria-label={"Редактировать сотрудника: "+e.name} onClick={()=>setToast('Окно с редактированием сотрудника')}>{ico('settings_20')}</button></div>)}</div>{source===employeeSources[0]&&<Button className="picker-create" theme="secondary" type="ghost" prefix={ico('add_20')} onClick={()=>setToast('Окно с добавлением нового сотрудника')}>Добавить нового сотрудника</Button>}</div><div className={`picker-selection${picked.length ? '' : ' is-empty'}`}>{!picked.length ? <p className="picker-empty">Выберите сотрудников в списке слева, чтобы добавить их в отдел</p> : <><div className="selection-heading">Выбранные сотрудники <span className="muted">Всего: {picked.length}</span></div>{picked.map((id,i)=><div className="selected-person" key={id} onDragOver={ev=>{if(pickedDrag.current)ev.preventDefault();}} onDrop={ev=>{ev.preventDefault();movePicked(pickedDrag.current,id);pickedDrag.current=null;}}><div className="selected-priority"><button className="icon-button drag" draggable aria-label={'Переместить: '+directoryEmployees.find(e=>e.id===id)?.name} title="Перетащите или используйте стрелки вверх и вниз" onDragStart={ev=>{pickedDrag.current=id;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',id);}} onDragEnd={()=>{pickedDrag.current=null;}} onKeyDown={ev=>{if(ev.key==='ArrowUp'&&i>0){ev.preventDefault();movePicked(id,picked[i-1]);}if(ev.key==='ArrowDown'&&i<picked.length-1){ev.preventDefault();movePicked(picked[i+1],id);}}}>{ico('drag-and-drop_20')}</button><span className="badge">{i+1}</span></div><EmployeeName employee={directoryEmployees.find(e=>e.id===id)}/><button className="icon-button" aria-label={"Убрать из выбранных: "+directoryEmployees.find(e=>e.id===id)?.name} onClick={()=>setPicked(p=>p.filter(x=>x!==id))}>{ico('cancel_16')}</button></div>)}</>}</div></div></Modal>
  <Modal visible={modal==='numbers'} title="Номера и порядок дозвона" width={1020} onCancel={()=>setModal('')} onOk={()=>setModal('')} okText="Закрыть" showCancelButton={false}><div className="table-wrap numbers"><table><thead><tr><th>Сотрудник</th><th>Дозвон до сотрудника</th><th>Номера и время дозвона</th><th>Внутренний номер</th></tr></thead><tbody>{callParticipants.map(e=><tr key={e.id}><td>{e.name}</td><td>{e.rule}</td><td>{e.phone} <span className="muted">({e.seconds} с)</span></td><td>{e.number}</td></tr>)}</tbody></table></div></Modal>
- <Modal visible={modal==='newEmployee'} title="Новый сотрудник" width={440} onCancel={()=>setModal('employees')} onOk={()=>{if(!newName.trim())return;const e={id:String(Date.now()),name:newName.trim(),licenses:newVats?['ВАТС']:[],number:'',phone:'Не указан',rule:'Одновременно',seconds:30};setDb(d=>({...d,employees:[...d.employees,e]}));setPicked(p=>[...p,e.id]);setModal('employees');}} okText="Добавить" cancelText="Отменить" okButtonProps={{disabled:!newName.trim()}}><div className="new-employee"><TextField label="Имя сотрудника" required value={newName} onChange={e=>setNewName(e.target.value)} width="100%"/><Checkbox label="Лицензия ВАТС" checked={newVats} onChange={()=>setNewVats(!newVats)}/></div></Modal>
+ <Modal visible={modal==='newEmployee'} title="Новый сотрудник" width={440} onCancel={()=>setModal('employees')} onOk={()=>{if(!newName.trim())return;const e={id:String(Date.now()),name:newName.trim(),licenses:newVats?['ВАТС']:[],number:'',phone:'Не указан',rule:'Одновременно',seconds:30};setDb(d=>({...d,employees:[...d.employees,e]}));setPicked(p=>[...p,e.id]);setModal('employees');}} okText="Добавить" cancelText="Отменить" okButtonProps={{disabled:!newName.trim()}}><div className="new-employee"><TextField label="Имя сотрудника" placeholder="Введите имя сотрудника" required value={newName} onChange={e=>setNewName(e.target.value)} width="100%"/><Checkbox label="Лицензия ВАТС" checked={newVats} onChange={()=>setNewVats(!newVats)}/></div></Modal>
  {toast&&<div className="department-toast" role="status">{toast}</div>}
  </>;
 }
+export function mountScenarioTypeModal(container, props) {
+ const root = createRoot(container);
+ root.render(<ConfigProvider locale="ru" theme="comagic"><ScenarioTypeModal {...props}/></ConfigProvider>);
+ return () => root.unmount();
+}
+
 const root = document.getElementById('root');
-const Page = {employees: ExternalEmployees, 'external-pbx': ExternalPbx}[root.dataset.prototypePage] ?? App;
-createRoot(root).render(<ConfigProvider locale="ru" theme="comagic">
- <Page/>
-</ConfigProvider>);
+if (root) {
+ const Page = {employees: ExternalEmployees, 'external-pbx': ExternalPbx, 'outgoing-number-lists': OutgoingNumberLists, 'virtual-pbx-numbers': VirtualPbxNumbers, 'virtual-pbx-connect': VirtualPbxConnect, 'simple-call-scenario': SimpleScenarioPage}[root.dataset.prototypePage] ?? App;
+ createRoot(root).render(<ConfigProvider locale="ru" theme="comagic">
+  <Page/>
+ </ConfigProvider>);
+}

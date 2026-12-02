@@ -4,19 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Сценарии обработки чатов</title>
-    <link rel="stylesheet" href="./src/styles.css?v=2026-12-01-003" />
+    <link rel="stylesheet" href="./src/styles.css?v=2026-12-02-006" />
     <link rel="stylesheet" href="./src/unsaved-changes.css?v=1">
   </head>
   <body>
     <main class="app-shell">
-      <aside class="side-menu" aria-label="Навигация">
-        <div class="menu-top">
-          <div class="logo-mark"><img src="./assets/icons/logo-uis_32.svg" alt="UIS" /></div>
-          <button class="cmgui-button cmgui-button-size-extrasmall cmgui-button-secondary cmgui-button-ghost cmgui-button-round icon-button is-compact is-subtle menu-search-button" title="Поиск" aria-label="Поиск" data-icon="menu-search-16"></button>
-          <div class="menu-stack" id="menuTop"></div>
-        </div>
-        <div class="menu-stack" id="menuBottom"></div>
-      </aside>
+      <prototype-rail></prototype-rail>
 
       <section class="board-shell" id="boardShell">
         <svg id="scenarioSvg" role="application" aria-label="Доска сценария обработки чатов">
@@ -85,7 +78,7 @@
           <div class="top-title-wrap">
             <strong id="scenarioTitleText" data-tooltip-if-clipped>Сценарий обработки чатов №1</strong>
             <span class="top-title-edit" data-icon="edit"></span>
-            <input class="top-title-input" id="scenarioTitleInput" aria-label="Название сценария" />
+            <input class="top-title-input" id="scenarioTitleInput" aria-label="Название сценария" placeholder="Введите название" />
           </div>
           <button class="cmgui-button cmgui-button-size-extrasmall cmgui-button-primary cmgui-button-fill save-button is-ready" id="saveButton">Сохранено</button>
         </div>
@@ -129,7 +122,7 @@
 
       <div class="outcome-menu" id="outcomeMenu" aria-hidden="true"></div>
       <div class="node-context-menu" id="nodeContextMenu" aria-hidden="true"></div>
-      <input class="node-title-editor" id="nodeTitleEditor" aria-label="Название операции" />
+      <input class="node-title-editor" id="nodeTitleEditor" aria-label="Название операции" placeholder="Введите название" />
       <div class="edge-tooltip" id="edgeTooltip" role="tooltip"></div>
 
       <div class="operation-modal-overlay" id="operationModal" aria-hidden="true">
@@ -279,7 +272,7 @@
             <label class="cmgui-text-field">
               <span class="cmgui-text-field-wrapper">
                 <span class="cmgui-text-field-label cmgui-text-field-label-active">Название*</span>
-                <input class="cmgui-text-field-input" id="scenarioNameInput" value="Сценарий обработки чатов №1" />
+                <input class="cmgui-text-field-input" id="scenarioNameInput" placeholder="Введите название" value="Сценарий обработки чатов №1" />
               </span>
             </label>
             <div class="cmgui-select-container start-channel-select scenario-create-channel-select">
@@ -320,7 +313,10 @@
     <script src="./src/unsaved-changes.js?v=1"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
     <script src="./src/default-scenario.js?v=2026-07-30-001"></script>
-    <script src="./src/board.js?v=2026-12-01-003"></script>
-  <script src="./prototype-navigation.js?v=20261201-38"></script>
+    <script src="./src/virtual-pbx-directory.js?v=20261202-77"></script>
+    <div id="scenarioTypeHost" data-module="./departments/app/main.js?v=20261202-77"
+      data-styles="./departments/app/main.css?v=20261202-77"></div>
+    <script src="./src/board.js?v=2026-12-02-013"></script>
+  <script src="./prototype-navigation.js?v=20261202-75"></script>
   </body>
 </html>

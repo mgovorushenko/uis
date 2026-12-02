@@ -152,11 +152,6 @@
   color: var(--cmgui-color-text-secondary);
 }
 
-.department-scenario-links a:hover,
-.department-scenario-tooltip a:hover {
-  text-decoration: underline;
-}
-
 .department-scenario-links a,
 .department-scenario-tooltip a {
   color: var(--cmgui-color-text-link, #55b4ff);

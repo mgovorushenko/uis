@@ -12,9 +12,9 @@ const downloadLabel = 'Скачать список отделов с сотру�
 
 export function DirectoryRowActions({name, onEdit, onDelete}) {
   return <div className="department-row-actions">
-    <button type="button" className="department-table-action" title="Редактировать" aria-label={`Редактировать ${name}`} onClick={onEdit}>
+    {onEdit && <button type="button" className="department-table-action" title="Редактировать" aria-label={`Редактировать ${name}`} onClick={onEdit}>
       <Icon component="Settings20"/>
-    </button>
+    </button>}
     <button type="button" className="department-table-action" title="Удалить" aria-label={`Удалить ${name}`} onClick={onDelete}>
       <Icon component="Delete20"/>
     </button>
@@ -60,9 +60,9 @@ function ListSelect({label, value, options, onChange, required = false, multiple
   );
 }
 
-function ScenarioLinks({scenarios}) {
-  if (!scenarios.length) return '—';
-  const links = () => scenarios.map((scenario, index) => (
+export function UsageLinks({references}) {
+  if (!references.length) return '—';
+  const links = () => references.map((scenario, index) => (
     <React.Fragment key={scenario.id}>
       {index > 0 && ', '}<a href={scenario.href}>{scenario.name}</a>
     </React.Fragment>
@@ -177,12 +177,8 @@ export default function DepartmentList({
       render: value => value || '—',
     },
     {
-      title: 'Порядок дозвона', key: 'mode', dataIndex: 'mode', width: 152,
-      render: value => value || '—',
-    },
-    {
       title: 'Где участвует', key: 'scenarios',
-      render: (_, row) => <ScenarioLinks scenarios={group ? [] : (references.get(row.name) ?? [])}/>,
+      render: (_, row) => <UsageLinks references={group ? [] : (references.get(row.name) ?? [])}/>,
     },
     ...(group ? [{
       title: 'Номера', key: 'numbers', dataIndex: 'numberRecipients',
@@ -211,6 +207,10 @@ export default function DepartmentList({
         return <div className="department-cell-ellipsis" title={name}>{name || '—'}</div>;
       },
     }] : []),
+    {
+      title: 'Порядок дозвона', key: 'mode', dataIndex: 'mode', width: 152,
+      render: value => value || '—',
+    },
     {
       key: 'actions', width: 72, fixed: 'right',
       onHeaderCell: () => ({'aria-label': 'Действия'}),

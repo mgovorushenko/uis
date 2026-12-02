@@ -1,20 +1,5 @@
 const asset = (name) => `./assets/icons/${name}`;
 
-const menuTop = [
-  ["Избранное", "star_20.svg"],
-  ["Отчеты", "analytic-report_20.svg"],
-  ["Дашборды", "dashboard_20.svg"],
-  ["Сообщения", "message_20.svg"],
-  ["Настройки", "settings_20.svg", "settings"],
-  ["Интеграции", "integrations_20.svg"],
-];
-
-const menuBottom = [
-  ["Уведомления", "notification_20.svg"],
-  ["Информация", "menu-info_20.svg"],
-  ["Профиль", "menu-user_20.svg"],
-];
-
 const colorOptions = [
   ["green", "Зеленый", "#bfefd2"],
   ["yellow", "Желтый", "#ffeaae"],
@@ -168,39 +153,15 @@ function tableHeadCell(title, sortable = false) {
   </div>`;
 }
 
-function menuIcon(file, fallback = "") {
-  return file
-    ? `<span class="rail-glyph" style="--rail-icon: url('${asset(file)}')" aria-hidden="true"></span>`
-    : `<span class="fallback-icon">${fallback}</span>`;
-}
-
 function viewName() {
   const raw = location.hash.replace(/^#/, "");
   return raw || "tags";
 }
 
-function sidebar(view) {
-  const active = "settings";
-  const items = (list) => list.map(([label, file, key]) => `
-    <button class="rail-button ${key === active ? "is-active" : ""}" type="button" title="${esc(label)}" aria-label="${esc(label)}">
-      ${menuIcon(file)}
-    </button>`).join("");
-
-  return `
-    <aside class="side-menu" aria-label="Навигация">
-      <div class="menu-top">
-        <div class="logo-mark"><img src="${asset("logo-uis_32.svg")}" alt="UIS"></div>
-        <button class="rail-search-button" type="button" title="Поиск" aria-label="Поиск">${menuIcon("search_16.svg")}</button>
-        <div class="menu-stack">${items(menuTop)}</div>
-      </div>
-      <div class="menu-stack">${items(menuBottom)}</div>
-    </aside>`;
-}
-
-function layout(content, view = viewName()) {
+function layout(content) {
   app.innerHTML = `
     <div class="app-shell">
-      ${sidebar(view)}
+      <prototype-rail></prototype-rail>
       <main class="workspace">
         <div class="page">${content}</div>
       </main>
@@ -257,7 +218,7 @@ function pagination(total) {
       </div>
       <div class="rows-count">${total} строк</div>
       <div class="page-size">
-        <input class="page-number" value="${state.page}" aria-label="Номер страницы">
+        <input class="page-number" value="${state.page}" aria-label="Номер страницы" placeholder="1">
         <button class="page-size-select cmgui-select-field" type="button" data-page-size-control aria-label="Строк на странице"><span>${state.pageSize}</span><span class="cmgui-select-field-suffix">${icon("arrow-list-down_20.svg")}</span></button>
       </div>
     </div>`;
@@ -494,7 +455,7 @@ function historyView() {
       <div class="table-footer">
         <div class="pager"><button class="round-btn" disabled>${icon("arrow-left-20.svg")}</button><div class="pager-pages"><button class="pager-btn active">1</button><button class="pager-btn">2</button><button class="pager-btn">3</button><button class="pager-btn">4</button></div><button class="round-btn">${icon("arrow-right-20.svg")}</button></div>
         <div class="rows-count">154 строки</div>
-        <div class="page-size"><input class="page-number" value="1"><button class="page-size-select cmgui-select-field" type="button" data-page-size-control data-history-size="true"><span>50</span><span class="cmgui-select-field-suffix">${icon("arrow-list-down_20.svg")}</span></button></div>
+        <div class="page-size"><input class="page-number" value="1" aria-label="Номер страницы" placeholder="1"><button class="page-size-select cmgui-select-field" type="button" data-page-size-control data-history-size="true"><span>50</span><span class="cmgui-select-field-suffix">${icon("arrow-list-down_20.svg")}</span></button></div>
       </div>
     </section>
   `, "history");

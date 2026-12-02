@@ -322,62 +322,27 @@ textarea.cmgui-text-field-input {
   color: var(--cmgui-color-text-primary);
 }
 
+.cmgui-text-field-wrapper.is-empty:not(:focus-within) .cmgui-text-field-input::placeholder {
+  color: transparent;
+}
+
+.cmgui-text-field-wrapper.is-empty:focus-within:has(.cmgui-text-field-input[placeholder])
+  .cmgui-text-field-label:not(.cmgui-text-field-label-active) {
+  top: -8px;
+  left: 7px;
+  padding: 0 var(--cmgui-spacing-1);
+  border-radius: var(--cmgui-border-radius-small);
+  background-color: var(--cmgui-color-bg-main-white);
+  font: var(--cmgui-font-caption);
+  transform: none;
+}
+
 .app-shell {
   position: relative;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
   background: var(--bg-main-gray-light);
-}
-
-.side-menu {
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 20;
-  width: 56px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 0 8px;
-  background: var(--cmgui-color-bg-main-white);
-}
-
-.menu-top,
-.menu-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.logo-mark {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 4px;
-}
-
-.logo-mark img {
-  display: block;
-  width: 32px;
-  height: 32px;
-}
-
-.menu-search-button {
-  width: 24px !important;
-  height: 24px !important;
-  min-width: 24px;
-  padding: 4px !important;
-  background: var(--cmgui-color-bg-main-gray-light) !important;
-  color: var(--cmgui-color-icon-secondary);
-}
-
-.menu-search-button .cmgui-icon,
-.menu-search-button .cmgui-icon svg {
-  width: 16px;
-  height: 16px;
 }
 
 .board-shell {
@@ -3493,10 +3458,6 @@ body.is-holding-settings-open .holding-settings-sidebar {
   color: var(--cmgui-color-text-link);
   font: inherit;
   cursor: pointer;
-}
-
-.settings-alert-link:hover {
-  color: var(--cmgui-color-text-link);
 }
 
 .cycle-row {

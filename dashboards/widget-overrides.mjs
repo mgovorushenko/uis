@@ -13,6 +13,14 @@ export function widgetOverrides() {
   return {
     name: "uis-widget-prototype",
     setup(build) {
+      build.onLoad({ filter: /\/report-title\/components\/ReportTitleEditor\.js$/ }, async ({ path }) => {
+        if (!path.includes("/@comagic/reports/lib/")) return;
+        const source = await readFile(path, "utf8");
+        const contents = replaceOnce(source, 'value: title,\n\t\tonChange: handleSaveNewTitle,',
+          'value: title,\n\t\tplaceholder: "Введите название",\n\t\tonChange: handleSaveNewTitle,');
+        return { contents, loader: "js", resolveDir: dirname(path) };
+      });
+
       build.onLoad({ filter: /\/widget-modal\/(index|WidgetModal)\.js$/ }, async ({ path }) => {
         if (!path.includes("/@comagic/reports/lib/")) return;
         let contents = await readFile(path, "utf8");

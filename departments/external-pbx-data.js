@@ -38,36 +38,78 @@ const demoPbx = [
   employees: index === 1 ? [
     {number: '431', description: 'Демо-оператор 01', id: 'demo-431'},
     {number: '432', description: 'Демо-оператор 02', id: 'demo-432'},
-    {number: '42X', description: 'Служба поддержки', id: 'demo-42x'},
+    {number: '42X', description: 'Демо-оператор 03', id: 'demo-42x'},
   ] : [],
 }));
 
 const storageKey = 'uis-third-party-pbx-v1';
+const removedUisEmployeesKey = 'uis-removed-external-employees-v1';
 
-export function loadPbx() {
+export function externalEmployeeName(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  return /^[-–—]+$/.test(name) ? '' : name;
+}
+
+const uisConnections = [
+  {name: 'Название внешней АТС', status: 'registered', employees: [
+    {id: '3', description: 'Демо-сотрудник 03', extension: '1003'},
+    {id: 'uis-1234', description: 'Демо-сотрудник 09', extension: '1234'},
+    {id: 'uis-3456', description: 'Демо-сотрудник 11', extension: '3456'},
+  ]},
+  {name: 'АТС службы поддержки', status: 'unregistered', employees: [
+    {id: 'uis-2345', description: 'Демо-сотрудник 10', extension: '2345'},
+    {id: 'uis-3349', description: 'Демо-сотрудник 12', extension: '3349'},
+    {id: 'uis-6789', description: 'Демо-сотрудник 13', extension: '6789'},
+  ]},
+];
+
+export function loadPbx({empty = new URLSearchParams(location.search).get('empty') === '1', storage = localStorage} = {}) {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const saved = JSON.parse(storage.getItem(storageKey));
     if (Array.isArray(saved)) {
       return saved.map(pbx => ({
         ...pbx,
         method: connectionMethods.includes(pbx.method) ? pbx.method : connectionMethods[0],
+        employees: pbx.employees ?? [],
         outgoing: pbx.outgoing ?? makeOutgoingRules(pbx),
       }));
     }
   } catch {}
-  return new URLSearchParams(location.search).get('empty') === '1' ? [] : demoPbx;
+  return empty ? [] : demoPbx;
 }
 
 export function storePbx(rows) {
   localStorage.setItem(storageKey, JSON.stringify(rows));
 }
 
-export function externalPbxEmployees() {
+export function pbxEmployees(pbx) {
+  if (pbx.method === 'SIP-URI') return [];
+  return pbx.employees.filter(employee => String(employee.number ?? '').trim()).map(employee => ({
+    id: `sip:${pbx.id}:${employee.id}`, sourceId: employee.id, pbxId: pbx.id,
+    description: employee.description, extension: String(employee.number).trim(), pbx: pbx.name,
+    status: pbx.status, method: pbx.method,
+  }));
+}
+
+export function pbxDialTarget(pbx) {
+  const number = pbx.method === 'SIP-URI' ? pbx.uri : pbx.extension;
+  return number ? {id: `pbx:${pbx.id}`, number, type: connectionMethods.indexOf(pbx.method) + 5, pbx: pbx.name} : null;
+}
+
+function removedUisEmployees() {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (Array.isArray(saved)) return saved.filter(pbx => pbx.method !== 'SIP-URI').flatMap(pbx => pbx.employees.map(employee => ({
-      id: employee.id, description: employee.description, extension: employee.number, pbx: pbx.name,
-    })));
+    const saved = JSON.parse(localStorage.getItem(removedUisEmployeesKey));
+    if (Array.isArray(saved)) return saved;
   } catch {}
   return [];
+}
+
+export function externalPbxEmployees(rows = loadPbx({empty: false})) {
+  const removed = removedUisEmployees();
+  return [...uisConnections.flatMap(connection => connection.employees
+    .filter(employee => !removed.includes(employee.id))
+    .map(employee => ({...employee, pbx: connection.name, status: connection.status}))),
+    ...rows.flatMap(pbxEmployees)]
+    .map(employee => ({...employee, description: externalEmployeeName(employee.description)}))
+    .filter(employee => employee.description);
 }
