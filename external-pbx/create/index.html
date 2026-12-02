@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>UIS — Подключение сторонней АТС</title>
+    <link rel="stylesheet" href="../../departments/app/main.css?v=20261202-27">
+    <link rel="stylesheet" href="../../src/unsaved-changes.css?v=1">
+  </head>
+  <body>
+    <div id="root" data-prototype-page="external-pbx"></div>
+    <script src="../../src/unsaved-changes.js?v=1"></script>
+    <script type="module" src="../../departments/app/main.js?v=20261202-33"></script>
+    <script src="../../prototype-navigation.js?v=20261201-38"></script>
+    <script>
+      // Static hosting serves this directory with a trailing slash.
+      // Keep the public route slashless so both screens resolve UI assets from the same directory.
+      const createPath = location.pathname.replace(/\/create\/(?:index\.html)?$/, '/create');
+      history.replaceState(history.state, '', createPath + location.search + location.hash);
+    </script>
+  </body>
+</html>

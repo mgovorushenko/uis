@@ -4,7 +4,7 @@ import {Hint as Tooltip, formatHint} from './form-controls.jsx';
 
 const tabs = [
   {kind: 'company', title: 'Отделы', empty: 'Отдел — команда сотрудников с общими правилами приёма звонков, графиком и отчётностью'},
-  {kind: 'group', title: 'Группы', empty: 'Объединяйте номера сотрудников, внешних АТС и другие номера в группы, чтобы использовать их в сценариях обработки звонков'},
+  {kind: 'group', title: 'Группы', empty: 'Объединяйте номера сотрудников и внешних АТС в группы, чтобы использовать их в сценариях обработки звонков'},
 ];
 const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
 const addIcon = <Icon component="Add20"/>;

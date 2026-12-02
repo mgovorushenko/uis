@@ -1,8 +1,9 @@
 import React, {useEffect, useState} from 'react';
 import {flushSync} from 'react-dom';
-import {Button, Icon, List, Radio, RadioGroup, Select, Switch, TextField, Typography} from '@comagic/ui';
-import {Choice, DialLimitCounter, Hint, Notice, formatHint, ico} from './form-controls.jsx';
-import {connectionMethods, outboundPhones} from './external-pbx-data.js';
+import {Button, Icon, List, Select, Switch, TextField, Typography} from '@comagic/ui';
+import {DialLimitCounter, Hint, Notice, formatHint, ico} from './form-controls.jsx';
+import {connectionMethods} from './external-pbx-data.js';
+import OutgoingCallRules, {hasOutgoingErrors} from './external-pbx-outgoing.jsx';
 
 const server = 'pbx.example.test';
 const channelLimit = 34;
@@ -12,12 +13,6 @@ const connectionHints = [
   'Звонки направляются напрямую по указанным IP-адресам и портам',
   'Звонки направляются по SIP-URI в формате идентификатор@домен',
 ];
-const modeOptions = [
-  ['fixed', 'Фиксированный номер', 'Выберите этот вариант, если хотите совершать все исходящие звонки с одного номера.'],
-  ['automatic', 'Автоматический выбор номера', 'Система автоматически выбирает номер из вашей номерной ёмкости. Для разных звонков могут использоваться разные номера.'],
-  ['trunk', 'Настройки из транка', 'Клиенту будет отображаться номер, переданный в INVITE через транк.'],
-];
-
 export function pbxIcon(name) {
   return <img src={'../assets/icons/' + name + '.svg'} alt=""/>;
 }
@@ -45,16 +40,6 @@ function ConnectionMethodSelect({value, onChange}) {
       </List.Option>
     ))}
   </Select>;
-}
-
-function RadioOptions({options, value, onChange}) {
-  return <RadioGroup value={value} onChange={event => onChange(event.target.value)}
-    className="pbx-radios">
-    {options.map(([key, label, hint]) => <div key={key} className="pbx-inline">
-      <Radio value={key}>{label}</Radio>
-      {hint && <Info text={hint} label={'О настройке «' + label + '»'}/>}
-    </div>)}
-  </RadioGroup>;
 }
 
 function replaceRow(rows, index, next) {
@@ -180,7 +165,11 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
   }
 
   function changeMethod(method) {
-    setForm(current => ({...current, method, numberMode: method !== 'SIP-транк' && current.numberMode === 'trunk' ? 'fixed' : current.numberMode}));
+    setForm(current => ({
+      ...current, method,
+      outgoing: method !== 'SIP-транк' && current.outgoing.mode === 'trunk'
+        ? {...current.outgoing, mode: 'fixed'} : current.outgoing,
+    }));
   }
 
   function changeSplit(checked) {
@@ -198,7 +187,7 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
   const inboundErrors = trunk && form.splitIp ? getIpErrors(form.inbound, form.outbound) : [];
   const endpointErrors = trunk ? getIpErrors(form.splitIp ? form.outbound : form.endpoints) : [];
   const employeeErrors = uri ? [] : getEmployeeErrors(form.employees, form.extension);
-  const valid = ![nameError, uri && uriError, passwordError, extensionError].some(Boolean)
+  const valid = ![nameError, uri && uriError, passwordError, extensionError, !uri && hasOutgoingErrors(form.outgoing)].some(Boolean)
     && ![...inboundErrors, ...endpointErrors, ...employeeErrors].some(errors => Object.values(errors).some(Boolean));
 
   function submit(event) {
@@ -206,7 +195,7 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
     if (!valid) {
       const formElement = event.currentTarget;
       flushSync(() => setAttempted(true));
-      const firstError = formElement.querySelector('.cmgui-text-field-error');
+      const firstError = formElement.querySelector('.cmgui-text-field-error, .cmgui-select-error');
       firstError?.querySelector('input')?.focus({preventScroll: true});
       firstError?.scrollIntoView({block: 'center', behavior: 'smooth'});
       return;
@@ -289,18 +278,8 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
             onChange={event => field('extension', event.target.value.replace(/\D/g, ''))}/>
           <Info label="О внутреннем номере АТС" text="По этому внутреннему номеру можно позвонить в стороннюю АТС."/>
         </div>
-        {!uri && <>
-          <Typography>При исходящем вызове со сторонней АТС отображать на экране телефона клиента:</Typography>
-          <RadioOptions options={trunk ? modeOptions : modeOptions.slice(0, 2)} value={form.numberMode} onChange={value => field('numberMode', value)}/>
-          {form.numberMode === 'automatic' && <Choice label="Правило для исходящих звонков" value={form.outboundRule}
-            options={['Фиксированный для абонента', 'По региону клиента']} onChange={value => field('outboundRule', value)} required/>}
-          {form.numberMode === 'trunk' && <Typography>{formatHint('Если в INVITE будет передан номер не из вашей номерной ёмкости или другое недопустимое значение, отображать номер по умолчанию:')}</Typography>}
-          <div className="pbx-inline">
-            <Choice label={form.numberMode === 'trunk' ? 'Номер по умолчанию' : 'Номер при исходящем звонке*'}
-              value={form.phone} options={outboundPhones} onChange={value => field('phone', value)} required/>
-            {trunk && form.numberMode === 'fixed' && <Info text="Для исходящих звонков будет использоваться указанный номер независимо от номера, переданного в INVITE."/>}
-          </div>
-        </>}
+        {!uri && <OutgoingCallRules rules={form.outgoing} attempted={attempted}
+          allowTrunk={trunk} onChange={value => field('outgoing', value)}/>}
       </section>
 
       {!uri && <section className="card pbx-stack">

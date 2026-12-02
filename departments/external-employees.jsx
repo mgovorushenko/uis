@@ -7,7 +7,7 @@ import './external-employees.css';
 
 const demoEmployees = ['1234', '2345', '3456', '', '', '3349', '6789'].map((extension, index) => ({
   id: index + 1,
-  description: 'Текст из поля Описание',
+  description: 'Имя сотрудника',
   extension,
   pbx: 'Название АТС',
 }));

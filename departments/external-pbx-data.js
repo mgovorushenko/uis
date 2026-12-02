@@ -1,15 +1,26 @@
 const phone = '+0 (000) 000-00-01';
 
 export const connectionMethods = ['SIP-логин', 'SIP-транк', 'SIP-URI'];
-export const outboundPhones = [phone, '+0 (000) 000-00-02'];
+export const outboundPhones = [phone, '+0 (000) 000-00-02', '+0 (000) 000-00-03', '+0 (000) 000-00-04'];
+
+function makeOutgoingRules(pbx = {}) {
+  const number = pbx.phone || phone;
+  const mode = pbx.numberMode === 'automatic'
+    ? (pbx.outboundRule === 'По региону клиента' ? 'familiarRegional' : 'familiar')
+    : pbx.numberMode === 'trunk' && pbx.method === 'SIP-транк' ? 'trunk' : 'fixed';
+  return {
+    mode, scope: 'all', fixedPhone: number, defaultPhone: number,
+    allowedPhones: [], regionRules: [], otherRegionPhones: [number],
+  };
+}
+
 
 export function makePbx(login = 'demo-pbx-01') {
   return {
     name: '', method: connectionMethods[0], login, password: crypto.randomUUID().slice(0, 12),
     uri: '', splitIp: false,
     endpoints: [{host: '', port: '5060'}], inbound: [{host: '', port: '5060'}], outbound: [{host: '', port: '5060'}],
-    channels: 30, extension: '', employees: [], numberMode: 'fixed', outboundRule: 'Фиксированный для абонента',
-    phone, status: 'unknown',
+    channels: 30, extension: '', employees: [], outgoing: makeOutgoingRules(), status: 'unknown',
   };
 }
 
@@ -37,7 +48,11 @@ export function loadPbx() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
     if (Array.isArray(saved)) {
-      return saved.map(pbx => connectionMethods.includes(pbx.method) ? pbx : {...pbx, method: connectionMethods[0]});
+      return saved.map(pbx => ({
+        ...pbx,
+        method: connectionMethods.includes(pbx.method) ? pbx.method : connectionMethods[0],
+        outgoing: pbx.outgoing ?? makeOutgoingRules(pbx),
+      }));
     }
   } catch {}
   return new URLSearchParams(location.search).get('empty') === '1' ? [] : demoPbx;

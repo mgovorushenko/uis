@@ -8,6 +8,10 @@ import {connectionMethods, loadPbx, makePbx, storePbx} from './external-pbx-data
 import './external-pbx.css';
 
 const connectLabel = 'Подключить стороннюю АТС';
+const createPage = /\/external-pbx\/create(?:\/index\.html|\/)?$/.test(location.pathname);
+const createUrl = './create' + location.search;
+const listUrl = './' + location.search;
+const creationNoticeKey = 'uis-pbx-creation-notice';
 const statuses = {registered: 'Зарегистрирована', unregistered: 'Не зарегистрирована', unknown: 'Статус неизвестен'};
 const tagColors = ['color1', 'color2', 'color3'];
 const localIcon = name => <img src={'./assets/' + name + '_20.svg'} alt=""/>;
@@ -17,9 +21,20 @@ const employeeLabel = ({description, number}) => description.trim() ? `${descrip
 const employeeListLabel = row => visibleEmployees(row).map(employeeLabel).join(', ');
 const normalizeSearch = value => value.trim().toLocaleLowerCase('ru');
 
+function takeCreationNotice() {
+  if (createPage) return '';
+  try {
+    const message = sessionStorage.getItem(creationNoticeKey);
+    sessionStorage.removeItem(creationNoticeKey);
+    return message ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export default function ExternalPbx() {
   const [rows, setRows] = useState(loadPbx);
-  const [form, setForm] = useState(null);
+  const [form, setForm] = useState(() => createPage ? makePbx('demo-pbx-' + crypto.randomUUID().slice(0, 8)) : null);
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
   const [sortOrder, setSortOrder] = useState(false);
@@ -27,7 +42,7 @@ export default function ExternalPbx() {
   const [pageSize, setPageSize] = useState(25);
   const [selection, setSelection] = useState([]);
   const [remove, setRemove] = useState([]);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState(takeCreationNotice);
 
   function changeFilter(setter, value) {
     setter(value);
@@ -37,11 +52,15 @@ export default function ExternalPbx() {
 
   function openForm(row) {
     setToast('');
-    setForm(row ?? makePbx('demo-pbx-' + crypto.randomUUID().slice(0, 8)));
+    setForm(row);
     window.scrollTo(0, 0);
   }
 
   function closeForm() {
+    if (createPage) {
+      location.replace(listUrl);
+      return;
+    }
     setForm(null);
     window.scrollTo(0, 0);
   }
@@ -61,7 +80,11 @@ export default function ExternalPbx() {
   function save(row) {
     const next = form.id ? rows.map(item => item.id === row.id ? row : item) : [...rows, row];
     const message = form.id ? `Настройки «${row.name}» обновлены` : `Внешняя АТС «${row.name}» добавлена`;
-    if (persist(next, message)) closeForm();
+    if (!persist(next, message)) return;
+    if (createPage) {
+      try { sessionStorage.setItem(creationNoticeKey, message); } catch {}
+    }
+    closeForm();
   }
 
   function deleteRows() {
@@ -112,7 +135,7 @@ export default function ExternalPbx() {
     {key: 'actions', width: 72, fixed: 'right', onHeaderCell: () => ({'aria-label': 'Действия'}),
       render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => openForm(row)} onDelete={() => setRemove([row.id])}/>},
   ];
-  const connectButton = <Button prefix={localIcon('connect-add')} onClick={() => openForm()}>{connectLabel}</Button>;
+  const connectButton = <Button prefix={localIcon('connect-add')} onClick={() => location.assign(createUrl)}>{connectLabel}</Button>;
 
   return <>
     <PrototypeSidebar/>
