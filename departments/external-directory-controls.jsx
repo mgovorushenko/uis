@@ -5,17 +5,11 @@ import {Hint, formatHint} from './form-controls.jsx';
 const registrationLabels = {
   registered: 'Зарегистрирована', unregistered: 'Не зарегистрирована', unknown: 'Статус неизвестен',
 };
-const connectionLabels = {
-  registered: name => `${name} подключена`,
-  unregistered: name => `${name} не подключена`,
-  unknown: name => `Статус подключения «${name}» неизвестен`,
-};
-
-export function PbxStatus({status, employee = false, uisPbxName}) {
+export function PbxStatus({status, pbxName}) {
   const state = Object.hasOwn(registrationLabels, status) ? status : 'unknown';
-  const label = uisPbxName ? connectionLabels[state](uisPbxName)
-    : employee ? `Статус сторонней АТС: ${registrationLabels[state].toLocaleLowerCase('ru')}`
-    : registrationLabels[state];
+  const label = !pbxName ? registrationLabels[state] : state === 'unknown'
+    ? `Статус регистрации «${pbxName}» неизвестен`
+    : `${pbxName} ${registrationLabels[state].toLocaleLowerCase('ru')}`;
   return <Hint text={label}>
     <span className="pbx-status" role="img" aria-label={label} tabIndex={0}>
       <img width="20" height="20" src={`../external-pbx/assets/${state}_20.svg`} alt=""/>

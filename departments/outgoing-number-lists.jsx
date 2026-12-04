@@ -1,11 +1,11 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
-import {Button, Icon, Table, TextField, Typography} from '@comagic/ui';
-import {DirectoryRowActions} from './department-list.jsx';
-import {ExternalDeleteDialog} from './external-directory-controls.jsx';
-import {Choice, Hint, formatHint, ico} from './form-controls.jsx';
-import {outboundPhones} from './external-pbx-data.js';
-import {loadOutgoingNumberLists, outgoingListDirectory, pbxUsingOutgoingList, storeOutgoingNumberLists} from './outgoing-number-lists-data.js';
+import {Button, Icon, Modal, Table, TextField, Typography} from '@comagic/ui';
+import {DirectoryBulkBar, DirectoryRowActions, ListSelect, UsageLinks, directorySelectionColumn} from './department-list.jsx';
+import {Choice, Hint, NumberWithOwner, formatHint, ico} from './form-controls.jsx';
+import {outboundPhones, pbxStorageKey} from './external-pbx-data.js';
+import {deleteOutgoingNumberLists, loadOutgoingNumberLists, outgoingListDirectory, outgoingListReferences, outgoingListsKey, storeOutgoingNumberLists} from './outgoing-number-lists-data.js';
+import {csvExport} from './virtual-pbx-export.js';
 import './outgoing-number-lists.css';
 
 const title = 'Списки исходящих номеров';
@@ -13,6 +13,24 @@ const empty = () => new URLSearchParams(location.search).get('empty') === '1';
 const readLists = () => loadOutgoingNumberLists({empty: empty()});
 const blankList = () => ({name: '', phones: [], employeeIds: [], departmentIds: []});
 const optionNames = directory => Array.from(directory, ([value, label]) => ({value, label}));
+const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
+const phoneDigits = value => String(value ?? '').replace(/\D/g, '');
+
+function numberOwners(directory) {
+  const owners = new Map();
+  for (const {number, endUser} of window.virtualPbxDirectory?.readNumbers() ?? []) {
+    const owner = directory.employees.get(endUser);
+    if (owner) owners.set(phoneDigits(number), owner);
+  }
+  for (const {phone, name} of directory.companyEmployees) {
+    if (phone) owners.set(phoneDigits(phone), name);
+  }
+  return owners;
+}
+
+function accessLinks(ids, names, href, unavailable) {
+  return ids.map(id => names.has(id) ? {id, name: names.get(id), href: href(id)} : {id, name: unavailable});
+}
 
 function formAt(hash, lists) {
   if (hash === '#new') return blankList();
@@ -23,6 +41,28 @@ function ListCell({values}) {
   if (!values.length) return '—';
   const text = values.join(', ');
   return <Hint text={text}><div className="department-cell-ellipsis">{text}</div></Hint>;
+}
+
+function DeleteListsDialog({deleting, lists, references, onCancel, onConfirm}) {
+  const [replacements, setReplacements] = useState({});
+  const affected = deleting.filter(list => references.has(list.id));
+  const alternatives = lists.filter(list => list.phones.length && !deleting.some(row => row.id === list.id));
+  const blocked = affected.some(list => !alternatives.some(option => option.id === replacements[list.id]));
+  return <Modal visible title={deleting.length === 1 ? 'Удаление списка исходящих номеров' : 'Удаление списков исходящих номеров'}
+    width={460} className="directory-delete-dialog" onCancel={onCancel}
+    onOk={() => {if (!blocked) onConfirm(replacements);}} okText="Удалить" cancelText="Отменить"
+    okButtonProps={{theme: 'error', size: 'medium', disabled: blocked}} cancelButtonProps={{size: 'medium'}}>
+    <div className="department-delete-body">
+      <p>{formatHint('Вы точно хотите удалить ' + deleting.map(list => '«' + list.name + '»').join(', ') + '?')}</p>
+      {affected.map(list => <div className="department-delete-body" key={list.id}>
+        <div>«{list.name}» используется в настройках <UsageLinks references={references.get(list.id)}/></div>
+        {alternatives.length > 0 && <ListSelect label={`Замена для «${list.name}»`} placeholder="Выберите список"
+          value={replacements[list.id]} options={alternatives} required
+          onChange={value => setReplacements(current => ({...current, [list.id]: value}))}/>}
+      </div>)}
+      {!!affected.length && !alternatives.length && <p>Для замены нужен другой список исходящих номеров.</p>}
+    </div>
+  </Modal>;
 }
 
 function NumberListForm({initial, directory, onCancel, onSave}) {
@@ -37,7 +77,11 @@ function NumberListForm({initial, directory, onCancel, onSave}) {
   const phonesError = !form.phones.length ? 'Выберите хотя бы один номер' : '';
   const accessError = !form.employeeIds.some(id => directory.employees.has(id)) && !form.departmentIds.some(id => directory.departments.has(id))
     ? 'Выберите хотя бы одного сотрудника или один отдел' : '';
-  const phoneOptions = [...new Set([...outboundPhones, ...form.phones])];
+  const owners = numberOwners(directory);
+  const phones = window.virtualPbxDirectory?.readNumbers() ?? [];
+  const phoneOptions = [...new Set([...outboundPhones, ...phones.map(row => row.number), ...form.phones])].map(value => ({
+    value, label: <NumberWithOwner number={value} owner={owners.get(phoneDigits(value))}/>,
+  }));
   const employeeOptions = optionNames(directory.employees);
   const departmentOptions = optionNames(directory.departments);
   // Keep saved selections visible if their directory entry was removed.
@@ -72,6 +116,12 @@ function NumberListForm({initial, directory, onCancel, onSave}) {
           validation={attempted && nameError ? 'error' : undefined} notificationText={attempted ? nameError : undefined}
           onChange={event => field('name', event.target.value)}/>
         <Choice label="Номера" showRequired multiple search width={380} value={form.phones} options={phoneOptions}
+          displayRender={values => values?.join(', ')}
+          filterOption={(input, {value}) => {
+            const query = String(input ?? '').trim().toLocaleLowerCase('ru');
+            return !query || (phoneDigits(query) && phoneDigits(value).includes(phoneDigits(query)))
+              || owners.get(phoneDigits(value))?.toLocaleLowerCase('ru').includes(query) || false;
+          }}
           error={attempted ? phonesError : undefined} onChange={value => field('phones', value)}/>
         <Choice label="Доступна для сотрудников" required multiple withTags search width={380} value={form.employeeIds} options={employeeOptions}
           error={attempted ? accessError : undefined} onChange={value => field('employeeIds', value)}/>
@@ -94,12 +144,24 @@ export default function OutgoingNumberLists() {
   const routeHash = useRef(location.hash);
   const restoringForm = useRef(false);
   const discardOnBack = useRef(false);
-  const [deleteList, setDeleteList] = useState(null);
+  const [references, setReferences] = useState(outgoingListReferences);
+  const [selected, setSelected] = useState([]);
+  const [deletingIds, setDeletingIds] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [sort, setSort] = useState({key: 'name', order: 'asc'});
+
+  useEffect(() => {
+    function refresh(event) {
+      if (!event.key || event.key === outgoingListsKey) setLists(readLists());
+      if (!event.key || event.key === pbxStorageKey) setReferences(outgoingListReferences());
+    }
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -205,12 +267,23 @@ export default function OutgoingNumberLists() {
     }
   }
 
-  const affected = deleteList ? pbxUsingOutgoingList(deleteList.id) : [];
-  function confirmDelete() {
-    if (pbxUsingOutgoingList(deleteList.id).length) return;
-    if (commit(readLists().filter(row => row.id !== deleteList.id))) {
-      setDeleteList(null);
-      setNotice('Список удалён');
+  function confirmDelete(replacements) {
+    try {
+      const next = deleteOutgoingNumberLists(deletingIds, replacements, {empty: empty()});
+      if (!next) {
+        setLists(readLists());
+        setReferences(outgoingListReferences());
+        setError('Проверьте списки для замены в связанных настройках');
+        return;
+      }
+      setLists(next);
+      setReferences(outgoingListReferences());
+      setSelected(current => current.filter(id => !deletingIds.includes(id)));
+      setDeletingIds([]);
+      setError('');
+      setNotice(deletingIds.length === 1 ? 'Список удалён' : 'Списки удалены');
+    } catch {
+      setError('Не удалось удалить списки');
     }
   }
 
@@ -219,26 +292,55 @@ export default function OutgoingNumberLists() {
   const searchNumber = digits && /^[\d+()\s-]+$/.test(search);
   const visible = lists.filter(({name, phones}) => name.toLocaleLowerCase('ru').includes(search)
     || (searchNumber && phones.some(phone => phone.replace(/\D/g, '').includes(digits))));
+  const employeeNames = row => row.employeeIds.map(id => directory.employees.get(id) ?? 'Сотрудник недоступен');
+  const departmentNames = row => row.departmentIds.map(id => directory.departments.get(id) ?? 'Отдел недоступен');
+  const usageNames = row => (references.get(row.id) ?? []).map(ref => ref.name);
+  const sortValue = {
+    name: row => row.name, phones: row => row.phones.join(', '), usage: row => usageNames(row).join(', '),
+    employees: row => employeeNames(row).join(', '), departments: row => departmentNames(row).join(', '),
+  };
+  if (sort.order) visible.sort((a, b) => (sort.order === 'asc' ? 1 : -1) * collator.compare(sortValue[sort.key](a), sortValue[sort.key](b)));
   const currentPage = Math.min(page, Math.max(1, Math.ceil(visible.length / pageSize)));
-  const columns = [
+  const pageRows = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const selectedRows = lists.filter(row => selected.includes(row.id));
+  const deleting = lists.filter(row => deletingIds.includes(row.id));
+  const columns = [directorySelectionColumn(pageRows, selected, setSelected), ...[
     {title: 'Название', key: 'name', dataIndex: 'name', width: '18%',
       render: (name, row) => <button type="button" className="department-name-button department-cell-ellipsis" title={name}
         onClick={() => openForm(row)}>{name}</button>},
     {title: 'Номера', key: 'phones', dataIndex: 'phones', render: values => <ListCell values={values}/>},
     {title: 'Доступна для сотрудников', key: 'employees', dataIndex: 'employeeIds',
-      render: ids => <ListCell values={ids.map(id => directory.employees.get(id) ?? 'Сотрудник недоступен')}/>},
+      render: ids => <UsageLinks references={accessLinks(ids, directory.employees,
+        id => '../employees/?employee=' + encodeURIComponent(id), 'Сотрудник недоступен')}/>},
     {title: 'Доступна для отделов', key: 'departments', dataIndex: 'departmentIds',
-      render: ids => <ListCell values={ids.map(id => directory.departments.get(id) ?? 'Отдел недоступен')}/>},
+      render: ids => <UsageLinks references={accessLinks(ids, directory.departments,
+        id => '../departments/#edit/' + encodeURIComponent(id), 'Отдел недоступен')}/>},
+    {title: 'Где используется', key: 'usage', render: (_, row) => <UsageLinks references={references.get(row.id) ?? []}/>},
+  ].map(column => ({...column, sorter: true, sortOrder: sort.key === column.key && sort.order})),
     {key: 'actions', width: 72, fixed: 'right', onHeaderCell: () => ({'aria-label': 'Действия'}),
-      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => openForm(row)} onDelete={() => setDeleteList(row)}/>},
+      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => openForm(row)}
+        onDelete={() => {setError(''); setDeletingIds([row.id]);}}/>},
   ];
+  function downloadLists() {
+    csvExport(visible.map(row => [row.name, row.phones.join(', '), employeeNames(row).join(', '),
+      departmentNames(row).join(', '), usageNames(row).join(', ')]),
+    {name: title, columns: ['Название', 'Номера', 'Доступна для сотрудников', 'Доступна для отделов', 'Где используется']});
+  }
   const addButton = <Button prefix={<Icon component="Add20"/>} onClick={() => openForm(blankList())}>Добавить список</Button>;
 
   return <>
     <prototype-rail/>
     {form ? <NumberListForm initial={form} directory={directory} onSave={saveList} onCancel={closeForm}/> :
       <main className="department-page department-list-page outgoing-number-list-page">
-        <header><h1>{title}</h1></header>
+        <header className="department-list-title"><h1>{title}</h1>
+          <Hint text="Скачать списки исходящих номеров">
+            <Button round size="extrasmall" theme="secondary" className="department-download" disabled={!visible.length}
+              aria-label="Скачать списки исходящих номеров" onClick={downloadLists}>
+              <Icon component="Download16"/>
+              <span className="department-visually-hidden">Скачать списки исходящих номеров</span>
+            </Button>
+          </Hint>
+        </header>
         {lists.length ? <>
           <div className="department-list-toolbar">
             <div className="department-search">
@@ -248,8 +350,12 @@ export default function OutgoingNumberLists() {
             {addButton}
           </div>
           <div className="department-list-card outgoing-number-list-table" role="region" aria-label={title}>
+            {!!selectedRows.length && <DirectoryBulkBar count={selectedRows.length}>
+              <Button theme="error" type="outline" size="extrasmall" prefix={<Icon component="Delete16"/>}
+                onClick={() => {setError(''); setDeletingIds(selectedRows.map(row => row.id));}}>Удалить выбранные</Button>
+            </DirectoryBulkBar>}
             <Table columns={columns} rowKey="id" isBgWhite isFixedRowHeight noData="Ничего не найдено"
-              data={visible.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+              data={pageRows} onSortChange={(column, order) => {setSort({key: column.key, order}); setPage(1);}}
               paginationConfig={{current: currentPage, pageSize, total: visible.length}}
               onPaginationChange={(value, size) => {setPage(value); setPageSize(size);}}/>
           </div>
@@ -259,10 +365,8 @@ export default function OutgoingNumberLists() {
           {addButton}
         </div>}
       </main>}
-    {deleteList && <ExternalDeleteDialog title="Удаление списка исходящих номеров"
-      confirmation={`Удалить список «${deleteList.name}»?`} affected={affected}
-      warning="Список используется во внешних АТС" instruction="Чтобы удалить список, измените правила исходящих звонков в связанных АТС."
-      onCancel={() => setDeleteList(null)} onConfirm={confirmDelete}/>}
+    {!!deleting.length && <DeleteListsDialog deleting={deleting} lists={lists} references={references}
+      onCancel={() => {setDeletingIds([]); setError('');}} onConfirm={confirmDelete}/>}
     {notice && !error && <div className="department-toast" role="status">{notice}</div>}
     {error && <div className="department-toast" role="alert">{error}</div>}
   </>;

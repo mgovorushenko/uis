@@ -42,7 +42,7 @@ const demoPbx = [
   ] : [],
 }));
 
-const storageKey = 'uis-third-party-pbx-v1';
+export const pbxStorageKey = 'uis-third-party-pbx-v1';
 const removedUisEmployeesKey = 'uis-removed-external-employees-v1';
 
 export function externalEmployeeName(value) {
@@ -65,7 +65,7 @@ const uisConnections = [
 
 export function loadPbx({empty = new URLSearchParams(location.search).get('empty') === '1', storage = localStorage} = {}) {
   try {
-    const saved = JSON.parse(storage.getItem(storageKey));
+    const saved = JSON.parse(storage.getItem(pbxStorageKey));
     if (Array.isArray(saved)) {
       return saved.map(pbx => ({
         ...pbx,
@@ -79,7 +79,7 @@ export function loadPbx({empty = new URLSearchParams(location.search).get('empty
 }
 
 export function storePbx(rows) {
-  localStorage.setItem(storageKey, JSON.stringify(rows));
+  localStorage.setItem(pbxStorageKey, JSON.stringify(rows));
 }
 
 export function pbxEmployees(pbx) {
@@ -93,7 +93,32 @@ export function pbxEmployees(pbx) {
 
 export function pbxDialTarget(pbx) {
   const number = pbx.method === 'SIP-URI' ? pbx.uri : pbx.extension;
-  return number ? {id: `pbx:${pbx.id}`, number, type: connectionMethods.indexOf(pbx.method) + 5, pbx: pbx.name} : null;
+  return number ? {id: `pbx:${pbx.id}`, number, type: connectionMethods.indexOf(pbx.method) + 5, pbx: pbx.name, pbxId: pbx.id, owner: pbx.name, detail: pbx.method === 'SIP-URI' ? 'SIP-URI АТС' : 'Внутренний номер АТС'} : null;
+}
+
+export function pbxDialTargets(pbx) {
+  const target = pbxDialTarget(pbx);
+  const extension = pbx.method === 'SIP-URI' && pbx.extension && {
+    id: `pbx-extension:${pbx.id}`, number: pbx.extension, type: 7, pbx: pbx.name, pbxId: pbx.id,
+    owner: pbx.name, detail: 'Внутренний номер АТС',
+  };
+  return [extension, target].filter(Boolean);
+}
+
+export function pbxNumberOwners() {
+  return new Map(loadPbx({empty: false}).flatMap(pbxDialTargets).map(target => [target.id, target.owner]));
+}
+
+export function groupNumberOwner(row, employees, pbxOwners) {
+  const employee = employees.get(row.employeeId);
+  const pbx = pbxOwners.get(row.id);
+  const name = pbx ?? employee?.name ?? row.owner;
+  if (!name) return '';
+  if (pbx || row.id.startsWith('pbx:') || row.id.startsWith('pbx-extension:')) return `Внешняя АТС «${name}»`;
+  if (employee?.external || row.ownerKind === 'externalEmployee' || /^demo-(login|trunk|uri)-/.test(row.id)) {
+    return `Внешний сотрудник «${name}»`;
+  }
+  return name;
 }
 
 function removedUisEmployees() {

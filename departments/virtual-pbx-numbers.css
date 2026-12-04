@@ -32,8 +32,6 @@
   display: flex;
   justify-content: center;
 }
-.virtual-numbers-table .cmgui-table-selection-header-container { right: 0; width: auto; }
-.virtual-numbers-table .cmgui-table-selection-header-container > .cmgui-typography { white-space: nowrap; }
 .virtual-numbers-table :is(th, td):first-child .cmgui-checkbox-wrapper {
   display: table;
   width: auto;
@@ -45,7 +43,6 @@
   outline: 2px solid var(--cmgui-color-border-accent);
   outline-offset: 2px;
 }
-.virtual-bulk-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .virtual-numbers-table .cmgui-table-header-cell-footer:has(.virtual-column-filter-trigger) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

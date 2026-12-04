@@ -1,11 +1,11 @@
 const headings = ['Номер', 'Сценарий входящей связи', 'Комментарий', 'Дата покупки'];
 const fileName = 'Номера виртуальной АТС';
 
-function download(blob, extension) {
+function download(blob, extension, name = fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = fileName + '.' + extension;
+  link.download = name + '.' + extension;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
@@ -15,9 +15,9 @@ function safeCell(value) {
   return /^[=+@-]/.test(text.trimStart()) ? "'" + text : text;
 }
 
-export function csvExport(rows) {
-  const csv = [headings, ...rows].map(row => row.map(value => '"' + safeCell(value).replaceAll('"', '""') + '"').join(';')).join('\r\n');
-  download(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}), 'csv');
+export function csvExport(rows, {columns = headings, name = fileName} = {}) {
+  const csv = [columns, ...rows].map(row => row.map(value => '"' + safeCell(value).replaceAll('"', '""') + '"').join(';')).join('\r\n');
+  download(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}), 'csv', name);
 }
 
 export function sheetsContent(rows) {

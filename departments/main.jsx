@@ -2,7 +2,7 @@ import React, {useState, useRef, useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ConfigProvider, Button, TextField, Checkbox, Modal, Switch, Typography} from '@comagic/ui';
 import '@comagic/ui/styles.css';
-import {Headphones20, Message16, VirtualPbx16} from '@comagic/ui/lib/icons/comagic/index.js';
+import {Headphones20, Message16, Message20, VirtualPbx16, VirtualPbx20} from '@comagic/ui/lib/icons/comagic/index.js';
 import DepartmentList from './department-list.jsx';
 import DialingPreview from './dialing-preview.jsx';
 import ExternalEmployees from './external-employees.jsx';
@@ -12,11 +12,12 @@ import VirtualPbxNumbers from './virtual-pbx-numbers.jsx';
 import VirtualPbxConnect from './virtual-pbx-connect.jsx';
 import SimpleScenarioPage from './simple-call-scenario.jsx';
 import ScenarioTypeModal from './scenario-type-modal.jsx';
+import IncomingScenarioList from './incoming-scenario-list.jsx';
 import {externalPbxEmployees} from './external-pbx-data.js';
 import {demoDepartmentDirectory, demoEmployees as seed, demoExternalPbx, departmentStorageKey as storageKey, withDemoPbxGroups} from './department-defaults.js';
 import GroupForm, {blankGroup, validGroup} from './group-form.jsx';
 import {Choice, DialLimitCounter, Hint as Tooltip, Notice, PercentCounter, equalShares, formatHint, ico} from './form-controls.jsx';
-import {departmentReferences, replaceDepartmentReferences} from './scenario-references.js';
+import {directoryReferences, replaceDirectoryReferences, seedDirectoryReferences} from './scenario-references.js';
 import './styles.css';
 import './list.css';
 import './dialing-preview.css';
@@ -47,7 +48,7 @@ function initial() {
     external:employee.id==='3'&&employee.external==='Внешняя АТС' ? demoExternalPbx : employee.external,
    } : employee
   );
-  const departments = data.departments.map(d=>d.kind==='group' ? {...blankGroup(), ...d}
+  const departments = data.departments.map(d=>d.kind==='group' ? {...blankGroup(), time:d.numberRecipients?.find(row=>Number(row.seconds)>0)?.seconds ?? '30', ...d}
    : {...d,mode:d.mode==='По кругу'?'По очереди':d.mode==='Одновременно'?'Одновременно всем':d.mode});
   return {...data, employees, departments};
  } catch {
@@ -70,16 +71,18 @@ const pickerLicenseIcons = {
  'Контакт-центр': Headphones20,
 };
 
-function EmployeePickerDetails({employee}) {
- if (employee.external) return <small title={employee.external}>{employee.external}</small>;
- if (!employee.licenses.length) return <small aria-label="Без лицензий">–</small>;
+const tableLicenseIcons = {'ВАТС': VirtualPbx20, 'ОМНИ': Message20, 'Контакт-центр': Headphones20};
 
- return <span className="picker-license-icons">
+function LicenseIcons({employee, compact = false}) {
+ const icons = compact ? pickerLicenseIcons : tableLicenseIcons;
+ if (!employee.licenses.length) return compact ? <small aria-label="Без лицензий">–</small> : null;
+
+ return <span className={compact ? "picker-license-icons" : "table-license-icons"}>
   {employee.licenses.map(license=>{
-   const LicenseIcon = pickerLicenseIcons[license];
+   const LicenseIcon = icons[license];
    const label = 'Лицензия ' + license;
    return LicenseIcon ? <Tooltip text={label} key={license}>
-    <span className={`picker-license-icon${LicenseIcon===Headphones20?' is-headset':''}`} role="img" aria-label={label}>
+    <span className={compact ? `picker-license-icon${LicenseIcon===Headphones20?' is-headset':''}` : 'table-license-icon'} role="img" aria-label={label}>
      <LicenseIcon aria-hidden="true"/>
     </span>
    </Tooltip> : <small key={license}>{license}</small>;
@@ -87,11 +90,22 @@ function EmployeePickerDetails({employee}) {
  </span>;
 }
 
+function EmployeePickerDetails({employee}) {
+ return employee.external ? <small title={employee.external}>{employee.external}</small> : <LicenseIcons employee={employee} compact/>;
+}
+
 function App(){
  const [db,setDb]=useState(initial);
+ const [referencesReady,setReferencesReady]=useState(false);
+ useEffect(()=>{
+  try {
+   if (window.virtualPbxDirectory) seedDirectoryReferences(localStorage, db.departments, window.virtualPbxDirectory.readScenarios);
+  } catch {}
+  setReferencesReady(true);
+ }, []);
  const [externalDirectory] = useState(() => externalPbxEmployees().map(employee => ({
   id:employee.id, name:employee.description, external:employee.pbx, number:employee.extension,
-  pbxMethod:employee.method, licenses:[], rule:'Одновременно', seconds:30,
+  pbxMethod:employee.method, pbxId:employee.pbxId, licenses:[], rule:'Одновременно', seconds:30,
  })));
  const directoryEmployees = [...db.employees.filter(employee=>employee.id!=='3'), ...externalDirectory];
  const [form,setForm]=useState(()=>departmentRoute(db.departments).form);
@@ -216,11 +230,11 @@ function App(){
   changeListTab(listTab);
  }
 
- function commitDepartments(departments, affectedNames = [], replacement, replaceRecipients = false) {
+ function commitDepartments(departments, replacements = []) {
   const nextDb = {...db, departments};
   let rollback;
   try {
-   rollback = replaceDepartmentReferences(localStorage, affectedNames, replacement, directoryEmployees, replaceRecipients);
+   rollback = replaceDirectoryReferences(localStorage, replacements, directoryEmployees);
    localStorage.setItem(storageKey, JSON.stringify(nextDb));
   } catch {
    try { rollback?.(); } catch {}
@@ -236,7 +250,7 @@ function App(){
   if (!validGroup(form)) return;
   const item = {...form, id:form.id || crypto.randomUUID(), name:form.name.trim()};
   const next = form.id ? db.departments.map(row=>row.id===item.id?item:row) : [...db.departments,item];
-  if (!commitDepartments(next)) return;
+  if (!commitDepartments(next, renamedRecord(item))) return;
   showList();
   setAttempt(false);
   setToast('Группа сохранена');
@@ -252,24 +266,41 @@ function App(){
   const item = {...form, id:form.id || String(Date.now()), name:form.name.trim()};
   if (limitsConcurrency && callParticipants.length) item.max = concurrentCalls;
   if (byPercentage) item.shares = shares;
-  const oldName = external ? undefined : db.departments.find(department => department.id === item.id)?.name;
-  const rename = oldName && oldName !== item.name &&
-   !db.departments.some(department => department.id !== item.id && department.name === oldName);
   const departments = form.id ? db.departments.map(department => department.id === item.id ? item : department)
    : [...db.departments, item];
-  if (!commitDepartments(departments, rename ? [oldName] : [], item)) return;
+  if (!commitDepartments(departments, renamedRecord(item))) return;
   showList();
   setAttempt(false);
   setToast('Отдел сохранён');
  }
 
- function deleteDepartment(row, replacement) {
-  const remaining = db.departments.filter(department => department.id !== row.id);
-  const references = departmentReferences(localStorage);
-  const isReferenced = row.kind!=='group' && references.has(row.name) && !remaining.some(department => department.name === row.name);
-  if (isReferenced && !replacement) return false;
-  if (!commitDepartments(remaining, isReferenced ? [row.name] : [], replacement, true)) return false;
-  setToast(row.kind==='group'?'Группа удалена':'Отдел удалён');
+ function renamedRecord(next) {
+  const old = db.departments.find(row => row.id === next.id);
+  return old && old.name !== next.name ? [{old, next}] : [];
+ }
+
+ function deleteDepartments(rows, replacementIds) {
+  const ids = new Set(rows.map(row => row.id));
+  const removing = db.departments.filter(row => ids.has(row.id));
+  if (!removing.length) return false;
+  const remaining = db.departments.filter(row => !ids.has(row.id));
+  const references = directoryReferences(localStorage, removing);
+  const affected = removing.filter(row => references.get(row.id).length);
+  const replacements = affected.map(old => ({old, next: remaining.find(row => row.id === replacementIds[old.id] &&
+   (row.kind ?? 'company') === (old.kind ?? 'company'))}));
+  if (replacements.some(({next}) => !next) || !commitDepartments(remaining, replacements)) return false;
+  const group = removing[0].kind === 'group';
+  setToast(removing.length === 1 ? group ? 'Группа удалена' : 'Отдел удалён' : group ? 'Группы удалены' : 'Отделы удалены');
+  return true;
+ }
+
+ function assignManagers(ids, manager) {
+  if (!demoManagerIds.has(manager)) return false;
+  const available = new Set(ids);
+  const departments = db.departments.map(row => available.has(row.id) && (!row.kind || row.kind === 'company')
+   ? {...row, manager} : row);
+  if (!commitDepartments(departments)) return false;
+  setToast('Руководитель назначен');
   return true;
  }
 
@@ -316,13 +347,13 @@ function App(){
   return <div className="table-wrap"><table>
    <colgroup>
     {leading&&<col style={{width:80}}/>}
-    <col/>{!external&&<col style={{width:220}}/>}<col style={{width:76}}/>
+    <col/><col style={{width:76}}/>
     {percentages&&<col style={{width:112}}/>}
     {!external&&<col style={{width:44}}/>}
    </colgroup>
    {head&&<thead><tr>
     {leading&&<th/>}
-    <th>{external?'Номер':'Сотрудник'}</th>{!external&&<th>Лицензии</th>}<th scope="col" aria-label="Доступность"/>
+    <th>{external?'Номер':'Сотрудник'}</th><th scope="col" aria-label="Доступность"/>
     {percentages&&<th><span className="percent-heading">Проценты
      <Tooltip text="Распределить проценты поровну">
       <button type="button" className="percent-reset" aria-label="Распределить проценты поровну"
@@ -356,10 +387,7 @@ function App(){
       ? <Tooltip text={owner?`${employee.name} (${owner})`:employee.name}>
          <span>{employee.name}{owner&&<span className="muted"> ({owner})</span>}</span>
         </Tooltip>
-      : <EmployeeName employee={employee}/>}</div></td>
-     {!external&&<td><div className="licenses">{employee.licenses.length?employee.licenses.map(license=>
-      <span key={license} className={'license '+(license==='ВАТС'?'vats':license==='ОМНИ'?'omni':'cc')}>{license}</span>
-     ):'–'}</div></td>}
+      : <><EmployeeName employee={employee}/><LicenseIcons employee={employee}/></>}</div></td>
      <td><Tooltip text={availability}>
       <span className="availability-switch">
        <Switch checked={active} disabled={!available}
@@ -390,8 +418,9 @@ function App(){
  return <><prototype-rail/>
  <main className={view==='list'?'department-page department-list-page':'department-page'}>
  {view==='list'?(
-  <DepartmentList tab={listTab} onTabChange={changeListTab} departments={db.departments} employees={directoryEmployees} references={departmentReferences(localStorage)}
-   onAdd={newDepartment} onEdit={editDepartment} onDelete={deleteDepartment}
+  <DepartmentList tab={listTab} onTabChange={changeListTab} departments={db.departments} employees={directoryEmployees} references={referencesReady ? directoryReferences(localStorage, db.departments) : new Map()}
+   onAdd={newDepartment} onEdit={editDepartment} onDelete={deleteDepartments}
+   onAssignManager={assignManagers} managers={directoryEmployees.filter(employee => demoManagerIds.has(employee.id))}
    storageError={storageError&&<Notice error>Не удалось сохранить данные в браузере. Проверьте доступность локального хранилища.</Notice>}/>
  ):form.kind==='group'?(
   <GroupForm form={form} setForm={setForm} employees={directoryEmployees} attempt={attempt} onSave={saveGroup}
@@ -399,8 +428,8 @@ function App(){
  ):<>
  <header><button className="back" aria-label="Назад к отделам" onClick={cancel}>{ico('arrow-left-16')}</button><h1>{external?'Настройки внешнего отдела':form.id?'Редактирование отдела':'Добавление отдела'}</h1></header>
  {storageError&&<Notice error>Не удалось сохранить данные в браузере. Проверьте доступность локального хранилища.</Notice>}
- {external&&<section className="card additional"><h2>Основные данные</h2>{nameField}{managerField}{extensionField}</section>}
- <section className="card"><h2>{external?'Список номеров':'Основные параметры'}</h2>{!external&&<div className="additional">{nameField}{managerField}{extensionField}</div>}
+ <section className="card additional"><h2>Основные параметры</h2>{nameField}{managerField}{extensionField}</section>
+ <section className="card"><h2>{external?'Список номеров':'Список сотрудников'}</h2>
  {routingEmployees.length>0&&<><div className="controls department-routing"><Choice width={200} label="Порядок дозвона" value={form.mode} onChange={v=>update('mode',v)} options={modes} required/><TextField id="departmentRingTime" label="Дозвон, сек" placeholder="Например, 15" inputMode="numeric" required width={132} value={form.time} onChange={e=>update('time',e.target.value.replace(/[^0-9]/g,''))} validation={attempt&&invalidTime?'error':undefined}/><DialingPreview mode={form.mode}/></div><Notice>{modeText()}</Notice>
  {stat&&<><div className="controls statistics"><Choice label="Учитывать" value={form.criterion} onChange={v=>update('criterion',v)} options={['Количество звонков','Длительность звонков']} width={340} required/><div className="statistics-period"><span>За период</span><TextField type="number" placeholder="—" min={1} max={999} width={64} value={form.period} onChange={e=>update('period',e.target.value)} validation={Number(form.period)<1?'error':undefined}/><Choice value={form.unit} onChange={v=>update('unit',v)} options={[{value:'ч',label:'Часы'},{value:'дн.',label:'Дни'},{value:'мес.',label:'Месяцы'}]} width={120} required/></div></div>{form.criterion==='Количество звонков'&&<div className="statistics-checkbox"><Checkbox label="Учитывать пропущенные звонки" checked={form.missed} onChange={()=>update('missed',!form.missed)}/></div>}</>}
  {limitsConcurrency&&callParticipants.length>0&&(
@@ -441,7 +470,18 @@ function App(){
  </section><footer><Button onClick={save}>Сохранить</Button><Button theme="secondary" type="outline" onClick={cancel}>Отменить</Button></footer></>}
  </main>
  <Modal visible={modal==='employees'} title="Добавление сотрудника в отдел" width={800} onCancel={()=>setModal('')} onOk={()=>{setMembers(picked);setModal('');}} okText="Добавить" cancelText="Отменить"><div className="picker"><div className="picker-source"><div className="picker-toolbar">{searchOpen?<TextField placeholder="Поиск сотрудника" value={query} onChange={e=>setQuery(e.target.value)} width="100%"/>:<Choice value={source} onChange={setSource} options={employeeSources} width="100%" required/>}<button className="icon-button" aria-label={searchOpen?"Закрыть поиск":"Поиск сотрудника"} onClick={()=>{setSearchOpen(!searchOpen);setQuery('');}}>{searchOpen?ico('cancel_20'):ico('search_16')}</button></div><div className="picker-list">{searchOpen&&query.trim()&&pickerEmployees.length===0&&<Typography className="picker-no-results" variant="body" type="secondary" role="status">Ничего не найдено</Typography>}{pickerEmployees.map(e=><div className="picker-person" key={e.id}><Checkbox checked={picked.includes(e.id)} onChange={()=>setPicked(p=>p.includes(e.id)?p.filter(id=>id!==e.id):[...p,e.id])} label={<span className="picker-person-text"><span>{e.name}</span><EmployeePickerDetails employee={e}/></span>}/><button className="icon-button employee-edit" aria-label={"Редактировать сотрудника: "+e.name} onClick={()=>setToast('Окно с редактированием сотрудника')}>{ico('settings_20')}</button></div>)}</div>{source===employeeSources[0]&&<Button className="picker-create" theme="secondary" type="ghost" prefix={ico('add_20')} onClick={()=>setToast('Окно с добавлением нового сотрудника')}>Добавить нового сотрудника</Button>}</div><div className={`picker-selection${picked.length ? '' : ' is-empty'}`}>{!picked.length ? <p className="picker-empty">Выберите сотрудников в списке слева, чтобы добавить их в отдел</p> : <><div className="selection-heading">Выбранные сотрудники <span className="muted">Всего: {picked.length}</span></div>{picked.map((id,i)=><div className="selected-person" key={id} onDragOver={ev=>{if(pickedDrag.current)ev.preventDefault();}} onDrop={ev=>{ev.preventDefault();movePicked(pickedDrag.current,id);pickedDrag.current=null;}}><div className="selected-priority"><button className="icon-button drag" draggable aria-label={'Переместить: '+directoryEmployees.find(e=>e.id===id)?.name} title="Перетащите или используйте стрелки вверх и вниз" onDragStart={ev=>{pickedDrag.current=id;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',id);}} onDragEnd={()=>{pickedDrag.current=null;}} onKeyDown={ev=>{if(ev.key==='ArrowUp'&&i>0){ev.preventDefault();movePicked(id,picked[i-1]);}if(ev.key==='ArrowDown'&&i<picked.length-1){ev.preventDefault();movePicked(picked[i+1],id);}}}>{ico('drag-and-drop_20')}</button><span className="badge">{i+1}</span></div><EmployeeName employee={directoryEmployees.find(e=>e.id===id)}/><button className="icon-button" aria-label={"Убрать из выбранных: "+directoryEmployees.find(e=>e.id===id)?.name} onClick={()=>setPicked(p=>p.filter(x=>x!==id))}>{ico('cancel_16')}</button></div>)}</>}</div></div></Modal>
- <Modal visible={modal==='numbers'} title="Номера и порядок дозвона" width={1020} onCancel={()=>setModal('')} onOk={()=>setModal('')} okText="Закрыть" showCancelButton={false}><div className="table-wrap numbers"><table><thead><tr><th>Сотрудник</th><th>Дозвон до сотрудника</th><th>Номера и время дозвона</th><th>Внутренний номер</th></tr></thead><tbody>{callParticipants.map(e=><tr key={e.id}><td>{e.name}</td><td>{e.rule}</td><td>{e.phone} <span className="muted">({e.seconds} с)</span></td><td>{e.number}</td></tr>)}</tbody></table></div></Modal>
+ <Modal visible={modal==='numbers'} title="Номера и порядок дозвона" width={1020} onCancel={()=>setModal('')} onOk={()=>setModal('')} okText="Закрыть" showCancelButton={false}>
+  <div className="table-wrap numbers"><table><thead><tr><th>Сотрудник</th><th>Порядок дозвона</th><th>Номера и время дозвона</th><th>Внутренний номер</th></tr></thead>
+   <tbody>{callParticipants.map(employee=><tr key={employee.id}>
+    <td>{employee.name}</td><td>{employee.external ? '—' : employee.rule}</td>
+    <td>{employee.external ? '—' : <>
+      {employee.id==='7' ? <Tooltip text="Номер не доступен"><span className="unavailable-dial-number" tabIndex={0}>{employee.phone}</span></Tooltip> : employee.phone}
+      <span className="muted"> ({employee.seconds} с)</span>
+    </>}</td>
+    <td>{employee.number || '—'}</td>
+   </tr>)}</tbody>
+  </table></div>
+ </Modal>
  <Modal visible={modal==='newEmployee'} title="Новый сотрудник" width={440} onCancel={()=>setModal('employees')} onOk={()=>{if(!newName.trim())return;const e={id:String(Date.now()),name:newName.trim(),licenses:newVats?['ВАТС']:[],number:'',phone:'Не указан',rule:'Одновременно',seconds:30};setDb(d=>({...d,employees:[...d.employees,e]}));setPicked(p=>[...p,e.id]);setModal('employees');}} okText="Добавить" cancelText="Отменить" okButtonProps={{disabled:!newName.trim()}}><div className="new-employee"><TextField label="Имя сотрудника" placeholder="Введите имя сотрудника" required value={newName} onChange={e=>setNewName(e.target.value)} width="100%"/><Checkbox label="Лицензия ВАТС" checked={newVats} onChange={()=>setNewVats(!newVats)}/></div></Modal>
  {toast&&<div className="department-toast" role="status">{toast}</div>}
  </>;
@@ -450,6 +490,11 @@ export function mountScenarioTypeModal(container, props) {
  const root = createRoot(container);
  root.render(<ConfigProvider locale="ru" theme="comagic"><ScenarioTypeModal {...props}/></ConfigProvider>);
  return () => root.unmount();
+}
+
+export function mountIncomingScenarioList(container) {
+ const root = createRoot(container);
+ return props => root.render(<ConfigProvider locale="ru" theme="comagic"><IncomingScenarioList {...props}/></ConfigProvider>);
 }
 
 const root = document.getElementById('root');

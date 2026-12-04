@@ -1,4 +1,4 @@
-import {departmentReferences} from './scenario-references.js';
+import {directoryReferences} from './scenario-references.js';
 import {demoDepartmentDirectory, departmentStorageKey, withDemoPbxGroups} from './department-defaults.js';
 
 export function externalDirectoryReferences(employees, storage = localStorage) {
@@ -7,7 +7,7 @@ export function externalDirectoryReferences(employees, storage = localStorage) {
     const data = JSON.parse(storage.getItem(departmentStorageKey)) ?? {departments:demoDepartmentDirectory};
     departments = withDemoPbxGroups(data, storage).departments;
   } catch {}
-  const scenarios = departmentReferences(storage);
+  const scenarios = directoryReferences(storage, departments ?? [], {includeLists: false});
   const references = new Map();
 
   for (const employee of employees) {
@@ -19,9 +19,8 @@ export function externalDirectoryReferences(employees, storage = localStorage) {
       if (!used) continue;
       const id = `department:${department.id}`;
       links.set(id, {id, name: department.name, href: '../departments/#edit/' + encodeURIComponent(department.id)});
-      if (group) continue;
-      for (const scenario of scenarios.get(department.name) ?? []) {
-        const key = `scenario:${scenario.id}`;
+      for (const scenario of scenarios.get(department.id) ?? []) {
+        const key = scenario.id;
         links.set(key, {...scenario, id: key});
       }
     }

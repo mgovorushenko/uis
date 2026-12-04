@@ -23,3 +23,7 @@
 .picker-no-results{padding:12px}
 
 .availability-switch{display:inline-flex;vertical-align:middle}
+
+.picker-person-text { display: block; min-width: 0; line-height: 20px; }
+.picker-person-text > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-person-text > small { color: var(--cmgui-color-text-secondary, #8f8f8f); font-size: 11px; line-height: 16px; }

@@ -69,7 +69,10 @@ const GROUP_TRANSFER_EMPLOYEES_BY_GROUP = {
   "Биллинг": ["Тарасова Нина", "Шевцов Олег", "Миронова Юлия", "Галкин Степан", "Руднева Софья"],
   "Новая группа": ["Новый сотрудник 1", "Новый сотрудник 2"],
 };
-const GROUP_TRANSFER_GROUPS = Object.keys(GROUP_TRANSFER_EMPLOYEES_BY_GROUP).filter((groupName) => groupName !== "Новая группа");
+const NUMBER_GROUP_DIRECTORY = SECTION_ID === "incoming-calls" ? loadNumberGroupDirectory() : null;
+const GROUP_TRANSFER_GROUPS = NUMBER_GROUP_DIRECTORY
+  ? [...NUMBER_GROUP_DIRECTORY.keys()]
+  : Object.keys(GROUP_TRANSFER_EMPLOYEES_BY_GROUP).filter((groupName) => groupName !== "Новая группа");
 const TRANSFER_EMPLOYEES = ["Мирошников Роман", "Лемаева Юлия", "Васнецов Николай", "Смирнова Алина", "Кузнецова Мария", "Фомин Артем"];
 const CALL_DEPARTMENTS = loadDepartmentDirectory([
   {
@@ -439,6 +442,8 @@ let scenarioTitleBeforeEdit = "";
 let isSettingsTitleEditing = false;
 let settingsTitleBeforeEdit = "";
 let scenarioSearchQuery = "";
+let incomingListStyles;
+let updateIncomingScenarioList;
 let boardSearchQuery = "";
 let isBoardSearchOpen = false;
 let boardSearchFocusedNodeId = null;
@@ -1322,19 +1327,20 @@ function normalizeSearchText(value) {
 }
 
 function renderScenarioList() {
-  const table = document.querySelector("#scenarioListTable");
-  const footer = document.querySelector("#scenarioTableFooter");
   updateScenarioSearchClear();
   const search = scenarioSearchQuery.trim().toLowerCase();
   const scenarios = search ? appState.scenarios.filter((scenarioItem) => scenarioItem.name.toLowerCase().includes(search)) : appState.scenarios;
-  const isIncomingCalls = SECTION_CONFIG.id === "incoming-calls";
+  const table = document.querySelector("#scenarioListTable");
+  if (SECTION_CONFIG.id === "incoming-calls") {
+    table.hidden = true;
+    renderIncomingScenarioList(scenarios, search);
+    return;
+  }
   table.innerHTML = `<thead>
     <tr>
       <th>Название</th>
-      <th>${isIncomingCalls ? "Номера, работающие по сценарию" : "Группы"}</th>
-      <th${isIncomingCalls ? ' class="scenario-processed-header" data-tooltip="Текущее количество обработанных звонков за последние 7 полных дней"' : ""}>${
-        isIncomingCalls ? `Обработано ${iconSvg("info-20", 16)}` : "Каналы"
-      }</th>
+      <th>Группы</th>
+      <th>Каналы</th>
       <th aria-label="Действия"></th>
     </tr>
   </thead>
@@ -1345,12 +1351,42 @@ function renderScenarioList() {
         : `<tr><td class="scenario-table-empty" colspan="4">Ничего не найдено</td></tr>`
     }
   </tbody>`;
-  if (footer) footer.innerHTML = isIncomingCalls ? renderScenarioTableFooter() : "";
   table.querySelectorAll("[data-scenario-action]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
       handleScenarioTableAction(button.dataset.scenarioAction, button.dataset.scenarioId);
     });
+  });
+}
+
+function renderIncomingScenarioList(scenarios, query) {
+  const isListVisible = document.body.classList.contains("is-scenario-list") && appState.scenarios.length > 0;
+  if (incomingListStyles) incomingListStyles.media = isListVisible ? "all" : "not all";
+  if (!isListVisible) return;
+  const container = document.querySelector("#incomingScenarioList");
+  container.hidden = false;
+  container.setAttribute("aria-label", SECTION_CONFIG.listAriaLabel);
+  if (updateIncomingScenarioList) {
+    const rows = scenarios.map(scenario => ({
+      id: scenario.id,
+      name: scenario.name,
+      numbers: window.virtualPbxDirectory.numbersForScenario(scenario).join(", "),
+      processed: Number.isFinite(scenario.processed) ? scenario.processed : 0,
+    }));
+    updateIncomingScenarioList({ rows, query, onAction: handleScenarioTableAction });
+    return;
+  }
+  if (incomingListStyles) return;
+  const config = document.querySelector("#scenarioTypeHost").dataset;
+  incomingListStyles = document.createElement("link");
+  incomingListStyles.rel = "stylesheet";
+  incomingListStyles.href = config.styles;
+  document.head.prepend(incomingListStyles);
+  import(new URL(config.module, document.baseURI).href).then(module => {
+    updateIncomingScenarioList = module.mountIncomingScenarioList(container);
+    renderScenarioList();
+  }).catch(() => {
+    container.textContent = "Не удалось загрузить список сценариев.";
   });
 }
 
@@ -1362,7 +1398,6 @@ function updateScenarioSearchClear() {
 }
 
 function renderScenarioTableRow(scenarioItem) {
-  if (SECTION_CONFIG.id === "incoming-calls") return renderIncomingCallScenarioTableRow(scenarioItem);
   const groups = scenarioGroups(scenarioItem);
   const channels = scenarioItem.channels?.length ? scenarioItem.channels.join(", ") : "";
   const groupOutput = groups || "-";
@@ -1379,33 +1414,6 @@ function renderScenarioTableRow(scenarioItem) {
       </div>
     </td>
   </tr>`;
-}
-
-function renderIncomingCallScenarioTableRow(scenarioItem) {
-  const assignedNumbers = window.virtualPbxDirectory.numbersForScenario(scenarioItem).join(", ") || "—";
-  const processed = Number.isFinite(scenarioItem.processed) ? scenarioItem.processed : 0;
-  return `<tr data-scenario-row="${escapeAttr(scenarioItem.id)}">
-    <td><button class="scenario-cell-title scenario-cell-title-button" type="button" data-scenario-action="open" data-scenario-id="${escapeAttr(scenarioItem.id)}" data-tooltip-if-clipped data-tooltip-full="${escapeAttr(scenarioItem.name)}">${escapeHtml(scenarioItem.name)}</button></td>
-    <td><span data-tooltip-if-clipped data-tooltip-full="${escapeAttr(assignedNumbers)}">${escapeHtml(assignedNumbers)}</span></td>
-    <td><span>${processed}</span></td>
-    <td>
-      <div class="scenario-row-actions">
-        <button type="button" data-scenario-action="open" data-scenario-id="${escapeAttr(scenarioItem.id)}" aria-label="Настроить" data-tooltip="Настроить">${iconSvg("settings-20", 20)}</button>
-        <button type="button" data-scenario-action="copy" data-scenario-id="${escapeAttr(scenarioItem.id)}" aria-label="Копировать" data-tooltip="Копировать">${iconSvg("copy-20", 20)}</button>
-        <button type="button" data-scenario-action="delete" data-scenario-id="${escapeAttr(scenarioItem.id)}" aria-label="Удалить" data-tooltip="Удалить">${iconSvg("delete-20", 20)}</button>
-      </div>
-    </td>
-  </tr>`;
-}
-
-function renderScenarioTableFooter() {
-  return `<div class="scenario-table-pages" aria-label="Пагинация">
-      <button class="scenario-page-button is-disabled" type="button" aria-label="Предыдущая страница" disabled><span class="cmgui-icon">${iconSvg("arrow-left-16", 16)}</span></button>
-      <div class="scenario-page-tabs"><span class="is-active">1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
-      <button class="scenario-page-button" type="button" aria-label="Следующая страница"><span class="cmgui-icon">${iconSvg("arrow-right-16", 16)}</span></button>
-    </div>
-    <div class="scenario-table-count">1000 строк</div>
-    <div class="scenario-table-size"><span>1</span><span>25 ${iconSvg("arrow-down-16", 16)}</span></div>`;
 }
 
 function handleScenarioTableAction(action, scenarioId) {
@@ -5269,12 +5277,21 @@ function openNodeSettings(nodeId) {
   render();
 }
 
+function loadNumberGroupDirectory() {
+  try {
+    const data = JSON.parse(localStorage.getItem("uis-departments-v1"));
+    return new Map((data?.departments ?? []).filter(row => row.kind === "group").map(row => [row.name, row]));
+  } catch {
+    return new Map();
+  }
+}
+
 function loadDepartmentDirectory(fallback) {
   try {
     const data = JSON.parse(localStorage.getItem("uis-departments-v1"));
     if (!data || !Array.isArray(data.departments) || !Array.isArray(data.employees)) return fallback;
     const byId = new Map(data.employees.map(employee => [employee.id, employee]));
-    const directory = new Map(fallback.map(department => [department.name, department]));
+    const directory = new Map();
     for (const department of data.departments) {
       if (department.kind && department.kind !== "company") continue;
       const employees = department.members.map(id => byId.get(id)).filter(employee =>
@@ -7659,7 +7676,7 @@ function createGroupTransferSettings(overrides = {}) {
     ...defaults,
     ...overrides,
   };
-  if (!Array.isArray(settings.employees) || !settings.employees.length) settings.employees = defaults.employees;
+  if (!Array.isArray(settings.employees) || (!NUMBER_GROUP_DIRECTORY && !settings.employees.length)) settings.employees = defaults.employees;
   return settings;
 }
 
@@ -7931,6 +7948,13 @@ function clearConditionError(nodeItem, conditionId) {
 }
 
 function createEmployeesForGroup(groupName) {
+  if (NUMBER_GROUP_DIRECTORY) {
+    const group = NUMBER_GROUP_DIRECTORY.get(groupName);
+    return (group?.numberRecipients ?? []).map(row => ({
+      name: row.owner ? `${row.number} (${row.owner})` : row.number,
+      enabled: !group.disabledNumbers?.includes(row.id), timeout: Number(group.time) || 30,
+    }));
+  }
   const names = GROUP_TRANSFER_EMPLOYEES_BY_GROUP[groupName] || GROUP_TRANSFER_EMPLOYEES_BY_GROUP["Отдел продаж"];
   return names.map((name, index) => ({ name, enabled: true, timeout: index === names.length - 1 && names.length > 2 ? 1500 : 15 }));
 }

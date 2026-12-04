@@ -1,9 +1,10 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Button, Icon, Modal, Radio, RadioGroup, Switch, Textarea, TextField} from '@comagic/ui';
-import {demoDepartmentDirectory, departmentStorageKey, withDemoPbxGroups} from './department-defaults.js';
+import {demoDepartmentDirectory, departmentStorageKey, employeeEmail, withDemoPbxGroups} from './department-defaults.js';
 import {loadPbx} from './external-pbx-data.js';
 import {outgoingListDirectory} from './outgoing-number-lists-data.js';
-import {Choice, formatHint} from './form-controls.jsx';
+import {Choice, Hint, formatHint} from './form-controls.jsx';
+import VoicemailRecipients from './voicemail-recipients.jsx';
 import './simple-call-scenario.css';
 
 const width = 340;
@@ -12,18 +13,20 @@ const destinations = [
   ['group', 'Группа номеров'], ['pbx', 'Внешняя АТС'],
 ];
 const outcomes = [
-  ['finish', 'Завершить звонок'], ['apology', 'Извиниться и попросить перезвонить'], ['voicemail', 'Перевести на автоответчик'],
+  ['finish', 'Завершить звонок'], ['apology', 'Извиниться и попросить перезвонить'], ['voicemail', 'Перевести на голосовую почту'],
   ['employee', 'Перевести на сотрудника'], ['department', 'Перевести на отдел'], ['pbx', 'Перевести на внешнюю АТС'],
 ];
 const callerIds = [{value: 'client', label: 'Номер звонящего'}, {value: 'company', label: 'Номер компании'}];
 const schedules = ['Будние дни', 'Рабочее время', 'Выходные дни', 'Праздники', 'Ночная смена'];
 const soundTypes = [['default', 'По умолчанию'], ['melody', 'Моя мелодия'], ['speech', 'Синтез речи']];
+const optionalSoundTypes = [...soundTypes, ['none', 'Без сообщения']];
 const defaultGreeting = 'Здравствуйте!';
+const unavailableDepartmentHint = 'В отделе нет сотрудников с лицензией ВАТС. Звонки принимать некому.';
 
 const blankSound = () => ({type: 'default', text: '', file: null});
 const blankRoute = () => ({
   type: 'department', target: '', greetingEnabled: false, greeting: blankSound(),
-  outcome: 'finish', fallback: '', waiting: '15', fallbackCallerId: 'client', message: blankSound(),
+  outcome: 'finish', fallback: '', waiting: '15', message: blankSound(), recipientIds: [],
 });
 
 function loadDirectory() {
@@ -31,8 +34,25 @@ function loadDirectory() {
   let records;
   try {records = JSON.parse(localStorage.getItem(departmentStorageKey));} catch {}
   const departments = withDemoPbxGroups(records ?? {departments: demoDepartmentDirectory}).departments;
+  const vatsEmployees = new Set(list.companyEmployees
+    .filter(employee => employee.licenses?.includes('ВАТС'))
+    .map(employee => employee.id));
+  const departmentsWithVats = new Set(departments
+    .filter(department => department.members?.some(id => vatsEmployees.has(id)))
+    .map(department => department.id));
+  const emails = new Map(list.companyEmployees.map(employee => [employee.id, employeeEmail(employee)]));
+  const recipients = new Map(Array.from(list.employees, ([id, name]) => [id, {id, name, email: emails.get(id) ?? ''}]));
+  const recipientGroups = departments.filter(department => !department.kind || department.kind === 'company')
+    .map(({id, name, members}) => ({
+      id, name, members: [...new Set(members)].map(member => recipients.get(member)).filter(Boolean),
+    })).filter(group => group.members.length);
+  const groupedIds = new Set(recipientGroups.flatMap(group => group.members.map(({id}) => id)));
+  const unassigned = [...recipients.values()].filter(({id}) => !groupedIds.has(id));
+  if (unassigned.length) recipientGroups.push({id: 'without-department', name: 'Без отдела', members: unassigned});
   return {
-    employee: list.employees, department: list.departments,
+    employee: list.employees, department: list.departments, departmentsWithVats,
+    recipients, recipientGroups,
+    companyEmployeeIds: new Set(list.companyEmployees.map(employee => employee.id)),
     group: new Map(departments.filter(item => item.kind === 'group').map(item => [item.id, item.name])),
     pbx: new Map(loadPbx({empty: false}).map(item => [item.id, item.name])),
   };
@@ -59,11 +79,12 @@ function Radios({label, items, value, onChange}) {
   </div>;
 }
 
-function AudioSettings({label, value, onChange, defaultText}) {
+function AudioSettings({label, value, onChange, defaultText, allowSilence = false}) {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   const player = useRef(null);
-  const spoken = value.type === 'speech' ? value.text.trim() : defaultText;
+  const type = value.type === 'none' && !allowSilence ? 'default' : value.type;
+  const spoken = type === 'speech' ? value.text.trim() : defaultText;
   function stop() {
     if (player.current) {
       player.current.pause();
@@ -81,7 +102,7 @@ function AudioSettings({label, value, onChange, defaultText}) {
     setError('');
     const finish = () => setPlaying(false);
     try {
-      if (value.type === 'melody' && value.file) {
+      if (type === 'melody' && value.file) {
         const audio = new Audio(value.file.data);
         player.current = audio;
         audio.onended = finish;
@@ -112,24 +133,24 @@ function AudioSettings({label, value, onChange, defaultText}) {
     reader.onerror = () => setError('Не удалось прочитать файл');
     reader.readAsDataURL(file);
   }
-  const title = value.type === 'melody' ? value.file?.name : spoken;
+  const title = type === 'melody' ? value.file?.name : spoken;
   return <div className="simple-audio-field">
-    <Radios label={label} items={soundTypes} value={value.type}
+    <Radios label={label} items={allowSilence ? optionalSoundTypes : soundTypes} value={type}
       onChange={type => {stop(); setPlaying(false); onChange({...value, type});}}/>
-    {value.type === 'speech' && <RequiredField invalid={!value.text.trim()}>
+    {type === 'speech' && <RequiredField invalid={!value.text.trim()}>
       <Textarea label="Текст сообщения" placeholder="Введите текст сообщения" value={value.text} maxLength={500} width={width} required
         onChange={event => onChange({...value, text: event.target.value})}/>
     </RequiredField>}
-    {value.type === 'melody' && <RequiredField invalid={!value.file}>
+    {type === 'melody' && <RequiredField invalid={!value.file}>
       <label className="simple-audio-upload">
         {value.file ? 'Заменить мелодию' : 'Загрузить мелодию*'}
         <input type="file" accept="audio/*" required={!value.file} onChange={chooseFile}/>
       </label>
     </RequiredField>}
-    {title && <div className="simple-audio-preview">
+    {type !== 'none' && title && <div className="simple-audio-preview">
       <span className="simple-audio-image">{icon('Music32')}</span>
       <div><span title={title}>{title}</span>
-        <small>{value.type === 'default' ? 'Мелодия по умолчанию' : value.type === 'speech' ? 'Синтез речи' : 'Моя мелодия'}</small>
+        <small>{type === 'default' ? 'Мелодия по умолчанию' : type === 'speech' ? 'Синтез речи' : 'Моя мелодия'}</small>
       </div>
       <button type="button" aria-label={playing ? 'Остановить' : 'Прослушать'} onClick={preview}>{icon(playing ? 'Pause20' : 'Play20')}</button>
     </div>}
@@ -140,10 +161,31 @@ function AudioSettings({label, value, onChange, defaultText}) {
 function TargetField({type, value, update, directory}) {
   if (type === 'manager') return null;
   const label = destinations.find(([id]) => id === type)?.[1];
+  const targets = directory[type];
+  const unavailable = id => type === 'department' && !directory.departmentsWithVats.has(id);
+  const options = Array.from(targets ?? [], ([id, name]) => {
+    const disabled = unavailable(id);
+    let optionLabel = name;
+    if (disabled) {
+      optionLabel = <Hint text={unavailableDepartmentHint} maxWidth={300}>
+        <span className="simple-unavailable-department" tabIndex={0}
+          aria-label={name + '. ' + unavailableDepartmentHint}>{name}</span>
+      </Hint>;
+    } else if (type === 'employee' && !directory.companyEmployeeIds.has(id)) {
+      optionLabel = <span className="simple-external-employee-option">
+        <span>{name}</span>
+        <Hint text="Внешний сотрудник">
+          <span className="simple-external-employee-icon" aria-label="Внешний сотрудник" tabIndex={0}>{icon('Website20')}</span>
+        </Hint>
+      </span>;
+    }
+    return {value: id, title: name, label: optionLabel, disabled};
+  });
+  const blockedSelection = targets?.has(value) && unavailable(value);
   return <RequiredChoice label={label} placeholder={type === 'pbx' ? 'Выберите внешнюю АТС' : undefined}
-    value={value} options={Array.from(directory[type] ?? [], ([id, name]) => ({
-    value: id, label: name,
-  }))} onChange={update} invalid={!directory[type]?.has(value)} search/>;
+    value={value} options={options} displayRender={id => targets?.get(id)}
+    onChange={update} invalid={!targets?.has(value) || blockedSelection}
+    error={blockedSelection ? unavailableDepartmentHint : undefined} search/>;
 }
 
 function RouteFields({route, change, directory, label}) {
@@ -164,26 +206,39 @@ function UnansweredFields({route, change, directory, separate}) {
   }[route.type];
   const transfers = ['employee', 'department', 'pbx'].includes(route.outcome);
   const audio = window.virtualPbxDirectory.unansweredMessages[route.outcome];
+  const recipientIds = validRecipientIds(route, directory);
   return <>
     {separate && <h2>{label}</h2>}
     <RequiredChoice label={label} value={route.outcome} options={outcomes.map(([value, label]) => ({value, label}))}
       onChange={outcome => change({...route, outcome, fallback: ''})}/>
+    {route.outcome === 'voicemail' && <RequiredField invalid={!recipientIds.length}>
+      <VoicemailRecipients value={recipientIds} recipients={directory.recipients} groups={directory.recipientGroups}
+        onChange={nextIds => change({...route, recipientIds: nextIds})}/>
+    </RequiredField>}
     {transfers && <>
       <TargetField type={route.outcome} value={route.fallback} update={fallback => change({...route, fallback})} directory={directory}/>
       <RequiredChoice label="Время ожидания ответа" value={route.waiting}
         options={['10','15','20','30','45','60'].map(value => ({value, label: value + ' сек'}))}
         onChange={waiting => change({...route, waiting})}/>
-      <RequiredChoice label="При звонке показывать сотруднику номер" value={route.fallbackCallerId}
-        options={callerIds} onChange={fallbackCallerId => change({...route, fallbackCallerId})}/>
     </>}
     {audio && <AudioSettings key={route.outcome} label={audio.label} value={route.message}
-      defaultText={audio.text} onChange={message => change({...route, message})}/>}
+      defaultText={audio.text} allowSilence={transfers} onChange={message => change({...route, message})}/>}
   </>;
 }
 
+function validRecipientIds(route, directory) {
+  return (route.recipientIds ?? []).filter(id => directory.recipients.get(id)?.email);
+}
+
 function namedRoute(route, directory) {
+  const recipientIds = validRecipientIds(route, directory);
   return {...route, targetName: directory[route.type]?.get(route.target) ?? '',
-    fallbackName: directory[route.outcome]?.get(route.fallback) ?? route.fallback};
+    fallbackName: directory[route.outcome]?.get(route.fallback) ?? route.fallback,
+    recipientIds,
+    recipientEmails: route.outcome === 'voicemail'
+      ? [...new Set(recipientIds.map(id => directory.recipients.get(id).email))]
+      : [],
+  };
 }
 
 function restoreRoute(route) {
@@ -191,7 +246,14 @@ function restoreRoute(route) {
 }
 
 function SimpleScenarioForm({number, scenario, onCancel, onBack, onSaved}) {
-  const [directory] = useState(loadDirectory);
+  const [directory, setDirectory] = useState(loadDirectory);
+  useEffect(() => {
+    function refreshDirectory(event) {
+      if (event.key === departmentStorageKey || event.key === null) setDirectory(loadDirectory());
+    }
+    window.addEventListener('storage', refreshDirectory);
+    return () => window.removeEventListener('storage', refreshDirectory);
+  }, []);
   const [initial] = useState(() => scenario?.simpleSettings ? {
     ...scenario.simpleSettings, work: restoreRoute(scenario.simpleSettings.work), off: restoreRoute(scenario.simpleSettings.off),
   } : {

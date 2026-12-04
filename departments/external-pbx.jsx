@@ -1,11 +1,11 @@
-import React, {Fragment, useState} from 'react';
-import {Button, Tab, Table, Tabs, Tag, TextField, Typography} from '@comagic/ui';
+import React, {Fragment, useEffect, useState} from 'react';
+import {Button, Icon, Tab, Table, Tabs, Tag, TextField, Typography} from '@comagic/ui';
 import {Choice, Hint, formatHint, ico} from './form-controls.jsx';
-import {DirectoryRowActions, UsageLinks} from './department-list.jsx';
+import {DirectoryBulkBar, DirectoryFilterButton, DirectoryRowActions, UsageLinks, directorySelectionColumn} from './department-list.jsx';
 import {ExternalDeleteDialog, PbxStatus} from './external-directory-controls.jsx';
 import {externalDirectoryReferences, mergeExternalReferences} from './external-directory-references.js';
 import ExternalPbxForm, {pbxIcon} from './external-pbx-form.jsx';
-import {connectionMethods, loadPbx, makePbx, pbxDialTarget, pbxEmployees, storePbx} from './external-pbx-data.js';
+import {connectionMethods, loadPbx, makePbx, pbxDialTargets, pbxEmployees, pbxStorageKey, storePbx} from './external-pbx-data.js';
 import './external-pbx.css';
 
 const connectLabel = 'Подключить стороннюю АТС';
@@ -20,7 +20,7 @@ const visibleEmployees = row => row.method === 'SIP-URI' ? [] : row.employees;
 const employeeLabel = ({description, number}) => description.trim() ? `${description.trim()} (${number})` : number;
 const employeeListLabel = row => visibleEmployees(row).map(employeeLabel).join(', ');
 const normalizeSearch = value => value.trim().toLocaleLowerCase('ru');
-const pbxRecipients = row => [...pbxEmployees(row), ...[pbxDialTarget(row)].filter(Boolean)];
+const pbxRecipients = row => [...pbxEmployees(row), ...pbxDialTargets(row)];
 
 function takeCreationNotice() {
   if (createPage) return '';
@@ -35,9 +35,11 @@ function takeCreationNotice() {
 
 export default function ExternalPbx() {
   const [rows, setRows] = useState(loadPbx);
-  const [form, setForm] = useState(() => createPage ? makePbx('demo-pbx-' + crypto.randomUUID().slice(0, 8)) : null);
+  const [form, setForm] = useState(() => createPage ? makePbx('demo-pbx-' + crypto.randomUUID().slice(0, 8))
+    : rows.find(row => row.id === new URLSearchParams(location.search).get('pbx')) ?? null);
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -48,6 +50,14 @@ export default function ExternalPbx() {
   const usedBy = row => mergeExternalReferences(pbxRecipients(row), references);
   const deleting = rows.filter(row => remove.includes(row.id));
   const affected = mergeExternalReferences(deleting.flatMap(pbxRecipients), references);
+
+  useEffect(() => {
+    function refresh(event) {
+      if (!event.key || event.key === pbxStorageKey) setRows(loadPbx());
+    }
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, []);
 
   function changeFilter(setter, value) {
     setter(value);
@@ -83,6 +93,7 @@ export default function ExternalPbx() {
   }
 
   function save(row) {
+    const current = loadPbx();
     if (form.id) {
       const remaining = new Map(pbxRecipients(row).map(recipient => [recipient.id, recipient.extension ?? recipient.number]));
       const removed = pbxRecipients(form).filter(recipient => remaining.get(recipient.id) !== (recipient.extension ?? recipient.number));
@@ -92,7 +103,7 @@ export default function ExternalPbx() {
         return;
       }
     }
-    const next = form.id ? rows.map(item => item.id === row.id ? row : item) : [...rows, row];
+    const next = form.id ? current.map(item => item.id === row.id ? row : item) : [...current, row];
     const message = form.id ? `Настройки «${row.name}» обновлены` : `Внешняя АТС «${row.name}» добавлена`;
     if (!persist(next, message)) return;
     if (createPage) {
@@ -124,7 +135,9 @@ export default function ExternalPbx() {
   }
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
 
+  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const columns = [
+    directorySelectionColumn(pageRows, selection, setSelection),
     {title: <span className="pbx-visually-hidden">Статус</span>, key: 'status', dataIndex: 'status', width: 44,
       render: status => <PbxStatus status={status}/>},
     {title: 'Название АТС', key: 'name', dataIndex: 'name', width: '24%',
@@ -168,19 +181,22 @@ export default function ExternalPbx() {
           <div className="pbx-filters">
             <TextField id="pbx-search" placeholder="Найти АТС" width={340} prefix={pbxIcon('search_20')}
               value={query} clearable onClear={() => changeFilter(setQuery, '')} onChange={event => changeFilter(setQuery, event.target.value)}/>
-            <Choice placeholder="Тип подключения" width={240} value={type} onChange={value => changeFilter(setType, value)} options={connectionMethods}/>
+            <DirectoryFilterButton id="external-pbx-filters" open={filtersOpen} active={Boolean(type)}
+              onClick={() => setFiltersOpen(open => !open)}/>
           </div>
           {connectButton}
         </div>
-        {selection.length > 0 && <div className="pbx-toolbar">
-          <Typography>Выбрано: {selection.length}</Typography>
-          <Button theme="secondary" type="outline" onClick={() => setRemove(selection)}>Удалить выбранные</Button>
-        </div>}
+        <div className="department-list-filters" id="external-pbx-filters" hidden={!filtersOpen}>
+          <Choice placeholder="Тип подключения" width={240} value={type} onChange={value => changeFilter(setType, value)} options={connectionMethods}/>
+        </div>
         <div className="pbx-table">
-          <Table data={filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)} columns={columns}
-            rowKey="id" isBgWhite isFixedRowHeight showSelectAll noData="Ничего не найдено"
+          {selection.length > 0 && <DirectoryBulkBar count={selection.length}>
+            <Button theme="error" type="outline" size="extrasmall" prefix={<Icon component="Delete16"/>}
+              onClick={() => setRemove(selection)}>Удалить выбранные</Button>
+          </DirectoryBulkBar>}
+          <Table data={pageRows} columns={columns}
+            rowKey="id" isBgWhite isFixedRowHeight noData="Ничего не найдено"
             onSortChange={(_, order) => {setSortOrder(order); setPage(1);}}
-            rowSelection={{selectedRowKeys: selection, onChange: setSelection}}
             paginationConfig={{current: currentPage, pageSize, total: filtered.length, showGoToPage: true}}
             onPaginationChange={(nextPage, nextSize) => {setPage(nextPage); setPageSize(nextSize);}}/>
         </div>

@@ -9,7 +9,7 @@
       text: callbackMessage,
     },
     voicemail: {
-      label: 'Сообщение перед записью на автоответчик',
+      label: 'Сообщение перед записью голосового сообщения',
       text: 'Пожалуйста, оставьте сообщение после сигнала.',
     },
     employee: transferMessage,
@@ -149,12 +149,15 @@
       if (['employee', 'department', 'pbx', 'number'].includes(route.outcome)) {
         const fallback = add(transfer(route.outcome, route.fallbackName, route.fallbackCallerId, route.waiting),
           destination, 'failed', failedLabel(route.type), y);
-        add(clip, fallback, 'failed', failedLabel(route.outcome), y);
+        if (route.message.type !== 'none') add(clip, fallback, 'failed', failedLabel(route.outcome), y);
         return;
       }
       const missed = add(clip, destination, 'failed', failedLabel(route.type), y);
       if (route.outcome === 'voicemail') {
-        add({kind: 'callVoicemail', title: 'Перевести на автоответчик'}, missed, 'delivered', '', y);
+        add({
+          kind: 'callVoicemail', title: 'Перевести на голосовую почту',
+          settings: {voicemail: {recipientIds: route.recipientIds ?? [], recipientEmails: route.recipientEmails ?? []}},
+        }, missed, 'delivered', '', y);
       }
     }
 

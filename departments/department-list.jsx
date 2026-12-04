@@ -1,6 +1,8 @@
-import React, {useEffect, useState} from 'react';
-import {Alert, Button, Icon, List, Modal, Select, Tab, Table, Tabs, TextField} from '@comagic/ui';
-import {Hint as Tooltip, formatHint} from './form-controls.jsx';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
+import {Alert, Button, Checkbox, Icon, List, Modal, Select, Tab, Table, Tabs, TextField} from '@comagic/ui';
+import {Hint as Tooltip, OverflowText, formatHint} from './form-controls.jsx';
+import {groupNumberOwner, pbxNumberOwners} from './external-pbx-data.js';
 
 const tabs = [
   {kind: 'company', title: 'Отделы', empty: 'Отдел — команда сотрудников с общими правилами приёма звонков, графиком и отчётностью'},
@@ -47,11 +49,11 @@ function downloadDepartments(rows, employeeById) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ListSelect({label, value, options, onChange, required = false, multiple = false}) {
+export function ListSelect({label, placeholder = label, value, options, onChange, required = false, multiple = false}) {
   return (
     <Select
       width={required ? '100%' : 260} size={required ? 'medium' : 'extrasmall'}
-      placeholder={label} label={required ? label : undefined} required={required}
+      placeholder={placeholder} label={required ? label : undefined} required={required}
       mode={multiple ? 'multiple' : undefined} search={multiple}
       value={value || undefined} onChange={selection => onChange(selection ?? (multiple ? [] : ''))} clearable={!required}
     >
@@ -60,11 +62,70 @@ function ListSelect({label, value, options, onChange, required = false, multiple
   );
 }
 
+export function DirectoryFilterButton({id, open, active = false, onClick}) {
+  return <Button round theme="secondary" isActive={open || active} aria-label="Фильтры"
+    aria-controls={id} aria-expanded={open} onClick={onClick}>
+    <Icon component="Filter20"/>
+    <span className="department-visually-hidden">Фильтры</span>
+  </Button>;
+}
+
+export function directorySelectionColumn(rows, selected, setSelected) {
+  function toggleSelection(ids, checked) {
+    const changed = new Set(ids);
+    setSelected(current => checked ? [...new Set([...current, ...ids])] : current.filter(id => !changed.has(id)));
+  }
+
+  const visibleIds = rows.map(row => row.id);
+  const checkedCount = visibleIds.filter(id => selected.includes(id)).length;
+  return {
+      key: 'selection', width: 44, align: 'center',
+      title: <Checkbox checked={visibleIds.length > 0 && checkedCount === visibleIds.length} disabled={!visibleIds.length}
+        indeterminate={checkedCount > 0 && checkedCount < visibleIds.length}
+        label={<span><span className="department-visually-hidden">Выбрать все записи на странице</span></span>}
+        onChange={event => toggleSelection(visibleIds, event.target.checked)}/>,
+      render: (_, row) => <Checkbox checked={selected.includes(row.id)}
+        label={<span><span className="department-visually-hidden">{`Выбрать ${row.name}`}</span></span>}
+        onChange={event => toggleSelection([row.id], event.target.checked)}/>,
+  };
+}
+
+export function DirectoryBulkBar({count, children}) {
+  const anchor = useRef(null);
+  const [placement, setPlacement] = useState(null);
+  useLayoutEffect(() => {
+    const header = anchor.current.parentElement.querySelector('.cmgui-table-header-container');
+    const [checkbox, ...covered] = header?.querySelectorAll('thead tr:first-child > th') ?? [];
+    if (!checkbox) return;
+
+    const measure = () => setPlacement({header, offset: checkbox.getBoundingClientRect().width});
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(checkbox);
+    const interactive = covered.filter(cell => !cell.inert);
+    for (const cell of interactive) cell.inert = true;
+    return () => {
+      observer.disconnect();
+      for (const cell of interactive) cell.inert = false;
+    };
+  }, []);
+
+  return <>
+    <span hidden ref={anchor}/>
+    {placement && createPortal(
+      <div className="directory-bulk-bar" role="group" aria-label="Действия с выбранными"
+        style={{insetInlineStart: placement.offset}}>
+        <span>Выбрано: {count}</span>
+        <div className="directory-bulk-buttons">{children}</div>
+      </div>, placement.header)}
+  </>;
+}
+
 export function UsageLinks({references}) {
   if (!references.length) return '—';
   const links = () => references.map((scenario, index) => (
     <React.Fragment key={scenario.id}>
-      {index > 0 && ', '}<a href={scenario.href}>{scenario.name}</a>
+      {index > 0 && ', '}{scenario.href ? <a href={scenario.href}>{scenario.name}</a> : scenario.name}
     </React.Fragment>
   ));
   return (
@@ -74,44 +135,63 @@ export function UsageLinks({references}) {
   );
 }
 
-function DeleteDepartmentDialog({department, departments, references, onCancel, onConfirm}) {
-  const [replacementId, setReplacementId] = useState('');
-  const group = department.kind === 'group';
-  const usedBy = group ? [] : references.get(department.name) ?? [];
-  const alternatives = departments.filter(item => item.id !== department.id);
-  const replacement = alternatives.find(item => item.id === replacementId);
+function DeleteDepartmentDialog({rows, departments, references, onCancel, onConfirm}) {
+  const [replacements, setReplacements] = useState({});
+  const group = rows[0].kind === 'group';
+  const affected = rows.filter(row => references.get(row.id)?.length);
+  const removing = new Set(rows.map(row => row.id));
+  const alternatives = departments.filter(item => !removing.has(item.id));
+  const noun = group ? 'групп' : 'отделов';
+  const title = rows.length > 1 ? `Удаление ${noun}` : group ? 'Удаление группы' : 'Удаление отдела';
+  const entities = rows.map(row => row.name).join(', ');
 
   return (
-    <Modal
-      visible title={group?'Удаление группы':'Удаление отдела'} width={420}
-      onCancel={onCancel} onOk={() => onConfirm(department, replacement)}
-      okText="Удалить" cancelText="Отменить"
-      okButtonProps={{theme: 'error', size: 'medium', disabled: usedBy.length > 0 && !replacement}}
-      cancelButtonProps={{size: 'medium'}}
-    >
-      {usedBy.length ? (
+    <Modal visible title={title} width={380} className="directory-delete-dialog"
+      onCancel={onCancel} onOk={() => onConfirm(rows, replacements)} okText="Удалить" cancelText="Отменить"
+      okButtonProps={{theme: 'error', size: 'medium', disabled: affected.some(row => !replacements[row.id])}}
+      cancelButtonProps={{size: 'medium'}}>
+      {affected.length ? (
         <div className="department-delete-body">
-          <Alert type="error" withIcon title={formatHint('Отдел используется в настройках')}
-            description={usedBy.map(scenario => scenario.name).join(', ')}/>
-          <p>Выберите другой отдел для настроек, указанных выше.</p>
-          <ListSelect label="Отдел" value={replacementId} options={alternatives} onChange={setReplacementId} required/>
+          {affected.map(row => <div key={row.id} className="department-delete-body">
+            <Alert type="error" withIcon width="100%" description={formatHint(
+              `«${row.name}» используется в настройках: ${references.get(row.id).map(item => item.name).join(', ')}`)}/>
+            <p>{formatHint(group ? 'Выберите группу для замены в этих настройках.' : 'Выберите отдел для замены в этих настройках.')}</p>
+            <ListSelect label={group ? 'Новая группа' : 'Новый отдел'} value={replacements[row.id]}
+              options={alternatives} onChange={value => setReplacements(previous => ({...previous, [row.id]: value}))} required/>
+          </div>)}
+          {!alternatives.length && <p>{formatHint(group ? 'Для замены нужна другая группа.' : 'Для замены нужен другой отдел.')}</p>}
         </div>
-      ) : <p className="department-delete-copy">Вы точно хотите удалить <strong>{department.name}</strong>?</p>}
+      ) : <p className="department-delete-copy">Вы точно хотите удалить <strong>{entities}</strong>?</p>}
     </Modal>
   );
 }
 
+function AssignManagerDialog({rows, managers, onCancel, onConfirm}) {
+  const [manager, setManager] = useState('');
+  return <Modal visible title="Назначение руководителя" width={380}
+    onCancel={onCancel} onOk={() => onConfirm(rows.map(row => row.id), manager)}
+    okText="Назначить" cancelText="Отменить" okButtonProps={{disabled: !manager, size: 'medium'}} cancelButtonProps={{size: 'medium'}}>
+    <div className="department-delete-body">
+      <p>{formatHint('Выберите руководителя для отделов: ' + rows.map(row => row.name).join(', '))}</p>
+      <ListSelect label="Руководитель" placeholder="Выберите руководителя" required options={managers} value={manager} onChange={setManager}/>
+    </div>
+  </Modal>;
+}
+
 export default function DepartmentList({
-  tab, onTabChange, departments, employees, references, onAdd, onEdit, onDelete, storageError,
+  tab, onTabChange, departments, employees, references, onAdd, onEdit, onDelete, onAssignManager, managers, storageError,
 }) {
   const [query, setQuery] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [employeeIds, setEmployeeIds] = useState([]);
   const [managerId, setManagerId] = useState('');
-  const [sortOrder, setSortOrder] = useState('asc');
+  const [numberFilter, setNumberFilter] = useState([]);
+  const [sort, setSort] = useState({key: 'name', order: 'asc'});
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [deletingId, setDeletingId] = useState('');
+  const [selected, setSelected] = useState([]);
+  const [deletingIds, setDeletingIds] = useState([]);
+  const [assigning, setAssigning] = useState(false);
 
   const activeTab = tabs[tab];
   const company = activeTab.kind === 'company';
@@ -119,20 +199,29 @@ export default function DepartmentList({
   const addLabel = group?'Создать группу':'Добавить отдел';
   const employeeById = new Map(employees.map(employee => [employee.id, employee]));
   const departmentsInTab = departments.filter(department => (department.kind ?? 'company') === activeTab.kind);
+  const numberOwners = group ? pbxNumberOwners() : new Map();
+  const numberOptions = group
+    ? [...new Set(departmentsInTab.flatMap(row => row.numberRecipients.map(item => item.number)))]
+      .sort(collator.compare).map(number => ({id: number, name: number}))
+    : [];
   const filterText = query.trim().toLocaleLowerCase('ru');
   const filterDigits = /^[+\d\s()-]+$/.test(filterText) ? filterText.replace(/\D/g, '') : '';
   const filtered = departmentsInTab.filter(department =>
     (department.name.toLocaleLowerCase('ru').includes(filterText) || String(department.extension ?? '').includes(filterText) ||
       (group && department.numberRecipients.some(({number}) =>
         number.toLowerCase().includes(filterText) || (filterDigits && number.replace(/\D/g, '').includes(filterDigits))))) &&
+    (!group || !numberFilter.length || department.numberRecipients.some(row => numberFilter.includes(row.number))) &&
     (!employeeIds.length || employeeIds.some(id => department.members.includes(id))) && (!managerId || department.manager === managerId)
   );
-  if (sortOrder) {
-    filtered.sort((a, b) => (sortOrder === 'asc' ? 1 : -1) * collator.compare(a.name, b.name));
+  const sortValue = row => sort.key === 'numbers' ? row.numberRecipients?.map(item => item.number).join(', ')
+    : sort.key === 'manager' ? employeeById.get(row.manager)?.name : row[sort.key];
+  if (sort.order) {
+    filtered.sort((a, b) => (sort.order === 'asc' ? 1 : -1) * collator.compare(sortValue(a) ?? '', sortValue(b) ?? ''));
   }
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const deleteRow = departmentsInTab.find(row => row.id === deletingId);
+  const deleteRows = departmentsInTab.filter(row => deletingIds.includes(row.id));
+  const selectedRows = departmentsInTab.filter(row => selected.includes(row.id));
 
   useEffect(() => {
     if (page !== currentPage) setPage(currentPage);
@@ -141,23 +230,32 @@ export default function DepartmentList({
   function changeTab(index) {
     onTabChange(index);
     setQuery('');
+    setFiltersOpen(false);
     setEmployeeIds([]);
     setManagerId('');
+    setNumberFilter([]);
+    setSort({key: 'name', order: 'asc'});
+    setSelected([]);
     setPage(1);
   }
 
   function updateFilter(setter, value) {
     setter(value);
+    setSelected([]);
     setPage(1);
   }
 
-  function confirmDeletion(department, replacement) {
-    if (onDelete(department, replacement)) setDeletingId('');
+  function confirmDeletion(rows, replacements) {
+    if (!onDelete(rows, replacements)) return;
+    setSelected(current => current.filter(id => !deletingIds.includes(id)));
+    setDeletingIds([]);
   }
 
+
   const columns = [
+    directorySelectionColumn(visible, selected, setSelected),
     {
-      title: 'Название', key: 'name', dataIndex: 'name', sorter: true, sortOrder,
+      title: 'Название', key: 'name', dataIndex: 'name', sorter: true,
       render: (name, row) => {
         const emptyHint = company
           ? !row.members?.length && 'Добавьте сотрудников в отдел'
@@ -173,20 +271,23 @@ export default function DepartmentList({
       },
     },
     {
-      title: 'Внутренний номер', key: 'extension', dataIndex: 'extension', width: 120,
+      title: 'Внутренний номер', key: 'extension', dataIndex: 'extension', width: 138, sorter: true,
       render: value => value || '—',
     },
     {
       title: 'Где участвует', key: 'scenarios',
-      render: (_, row) => <UsageLinks references={group ? [] : (references.get(row.name) ?? [])}/>,
+      render: (_, row) => <UsageLinks references={references.get(row.id) ?? []}/>,
     },
     ...(group ? [{
-      title: 'Номера', key: 'numbers', dataIndex: 'numberRecipients',
+      title: 'Номера', key: 'numbers', dataIndex: 'numberRecipients', sorter: true,
       render: recipients => {
-        const numbers = recipients.map(row=>row.number).join(', ');
-        return numbers ? <Tooltip text={numbers}>
-          <div className="department-cell-ellipsis">{numbers}</div>
-        </Tooltip> : '—';
+        const numbers = recipients.map(row => ({...row, owner: groupNumberOwner(row, employeeById, numberOwners)}));
+        if (!numbers.length) return '—';
+        return <OverflowText text={numbers.map(row => row.owner ? `${row.number} (${row.owner})` : row.number).join(', ')}>
+          {numbers.map((row, index) => <React.Fragment key={row.id}>
+            {index > 0 && ', '}{row.number}{row.owner && <span className="directory-number-owner"> ({row.owner})</span>}
+          </React.Fragment>)}
+        </OverflowText>;
       },
     }] : [{
       title: 'Сотрудники', key: 'members', dataIndex: 'members',
@@ -201,22 +302,22 @@ export default function DepartmentList({
       },
     }]),
     ...(!group ? [{
-      title: 'Руководитель', key: 'manager', dataIndex: 'manager',
+      title: 'Руководитель', key: 'manager', dataIndex: 'manager', sorter: true,
       render: id => {
         const name = employeeById.get(id)?.name;
         return <div className="department-cell-ellipsis" title={name}>{name || '—'}</div>;
       },
     }] : []),
     {
-      title: 'Порядок дозвона', key: 'mode', dataIndex: 'mode', width: 152,
+      title: 'Порядок дозвона', key: 'mode', dataIndex: 'mode', width: 220, sorter: true,
       render: value => value || '—',
     },
     {
       key: 'actions', width: 72, fixed: 'right',
       onHeaderCell: () => ({'aria-label': 'Действия'}),
-      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => onEdit(row)} onDelete={() => setDeletingId(row.id)}/>,
+      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => onEdit(row)} onDelete={() => setDeletingIds([row.id])}/>,
     },
-  ];
+  ].map(column => ({...column, sortOrder: sort.key === column.key && sort.order}));
 
   return (
     <>
@@ -249,31 +350,40 @@ export default function DepartmentList({
                 prefix={<img width="20" height="20" src="../assets/icons/search_20.svg" alt=""/>}
                 value={query} onChange={event => updateFilter(setQuery, event.target.value)}
                 onClear={() => updateFilter(setQuery, '')}/>
-              {!group&&<Button round theme="secondary" isActive={filtersOpen}
-                onClick={() => setFiltersOpen(open => !open)}>
-                <Icon component="Filter20"/>
-                <span className="department-visually-hidden">Фильтры</span>
-              </Button>}
+              <DirectoryFilterButton id="department-list-filters" open={filtersOpen}
+                active={Boolean(employeeIds.length || managerId || numberFilter.length)}
+                onClick={() => setFiltersOpen(open => !open)}/>
             </div>
             <Button prefix={addIcon} onClick={onAdd}>{addLabel}</Button>
           </div>
-          {!group&&<div className="department-list-filters" id="department-list-filters" hidden={!filtersOpen}>
-            <ListSelect label="Сотрудники" multiple value={employeeIds} options={employees}
-              onChange={ids => updateFilter(setEmployeeIds, ids)}/>
-            <ListSelect label="Руководитель" value={managerId} options={employees} onChange={id => updateFilter(setManagerId, id)}/>
-          </div>}
+          <div className="department-list-filters" id="department-list-filters" hidden={!filtersOpen}>
+            {group ? <ListSelect label="Номера" multiple value={numberFilter} options={numberOptions}
+              onChange={value => updateFilter(setNumberFilter, value)}/> : <>
+              <ListSelect label="Сотрудники" multiple value={employeeIds} options={employees}
+                onChange={ids => updateFilter(setEmployeeIds, ids)}/>
+              <ListSelect label="Руководитель" value={managerId} options={employees} onChange={id => updateFilter(setManagerId, id)}/>
+            </>}
+          </div>
           <div className="department-list-card" role="region" aria-label={activeTab.title}>
+            {!!selectedRows.length && <DirectoryBulkBar count={selectedRows.length}>
+              {company && <Button theme="secondary" type="outline" size="extrasmall"
+                onClick={() => setAssigning(true)}>Назначить руководителя</Button>}
+              <Button theme="error" type="outline" size="extrasmall" prefix={<Icon component="Delete16"/>}
+                onClick={() => setDeletingIds(selected)}>Удалить выбранные</Button>
+            </DirectoryBulkBar>}
             <Table
               data={visible} columns={columns} rowKey="id" isBgWhite isFixedRowHeight noData="Нет данных"
-              onSortChange={(_, order) => {setSortOrder(order); setPage(1);}}
+              onSortChange={(column, order) => {setSort({key: column.key, order}); setPage(1);}}
               paginationConfig={{current: currentPage, pageSize, total: filtered.length}}
               onPaginationChange={(nextPage, nextSize) => {setPage(nextPage); setPageSize(nextSize);}}
             />
           </div>
         </>
       )}
-      {deleteRow && <DeleteDepartmentDialog department={deleteRow} departments={departmentsInTab}
-        references={references} onCancel={() => setDeletingId('')} onConfirm={confirmDeletion}/>}
+      {!!deleteRows.length && <DeleteDepartmentDialog rows={deleteRows} departments={departmentsInTab}
+        references={references} onCancel={() => setDeletingIds([])} onConfirm={confirmDeletion}/>}
+      {assigning && <AssignManagerDialog rows={selectedRows} managers={managers} onCancel={() => setAssigning(false)}
+        onConfirm={(ids, manager) => {if (onAssignManager(ids, manager)) {setAssigning(false); setSelected([]);}}}/>}
     </>
   );
 }

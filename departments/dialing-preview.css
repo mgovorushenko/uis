@@ -136,6 +136,21 @@
  transform: scale(.8);
 }
 
+.person > .table-license-icons {
+ display: flex;
+ flex: none;
+ align-items: center;
+ gap: 4px;
+ margin-inline-start: auto;
+ overflow: visible;
+ color: var(--cmgui-color-icon-secondary, #8f8f8f);
+}
+
+.table-license-icon {
+ display: inline-flex;
+ flex: 0 0 20px;
+}
+
 @media (max-width: 550px) {
  .dialing-preview {
   padding-inline: 12px;

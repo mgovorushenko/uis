@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Button, DatePicker, Icon, List, Modal, Popup, Select, Table, Tag, TextField} from '@comagic/ui';
 import dayjs from 'dayjs';
 import {Choice, Hint, formatHint} from './form-controls.jsx';
+import {DirectoryBulkBar} from './department-list.jsx';
 import {SimpleScenarioForm} from './simple-call-scenario.jsx';
 import ScenarioTypeModal from './scenario-type-modal.jsx';
 import {csvExport, sheetsContent, xlsxExport} from './virtual-pbx-export.js';
@@ -332,16 +333,16 @@ export default function VirtualPbxNumbers() {
         </div>
       </div>
       <div className="virtual-numbers-table" role="region" aria-label={title}>
+        {!!selected.length && <DirectoryBulkBar count={selected.length}>
+          <Button theme="secondary" type="outline" size="extrasmall" onClick={() => openNumberDialog('bulkScenario', selected)}>
+            {changeScenarioLabel}
+          </Button>
+          <Button theme="error" type="outline" size="extrasmall" prefix={icon('Delete16')}
+            onClick={() => openNumberDialog('disconnect', selected)}>Отключить</Button>
+        </DirectoryBulkBar>}
         <Table data={pageRows} columns={columns} rowKey="id"
           isBgWhite isFixedRowHeight showSelectAll noData="Номера не найдены"
-          rowSelection={{selectedRowKeys: selected, onChange: setSelected, showSelectedCount: true,
-            renderHeader: ids => <div className="virtual-bulk-actions">
-              <Button theme="secondary" type="outline" size="extrasmall" onClick={() => openNumberDialog('bulkScenario', ids)}>
-                {changeScenarioLabel}
-              </Button>
-              <Button theme="error" type="outline" size="extrasmall" prefix={icon('Delete16')}
-                onClick={() => openNumberDialog('disconnect', ids)}>Отключить</Button>
-            </div>}}
+          rowSelection={{selectedRowKeys: selected, onChange: setSelected}}
           paginationConfig={{current: shownPage, pageSize, total: filtered.length, showGoToPage: true}}
           onPaginationChange={(next, size) => {setPage(next); setPageSize(size); setSelected([]);}}/>
       </div>

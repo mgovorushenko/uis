@@ -544,29 +544,6 @@ body.is-scenario-list .holding-settings-sidebar {
   width: 100px;
 }
 
-body.is-incoming-calls .scenario-list-table th:nth-child(1) {
-  width: 41%;
-}
-
-body.is-incoming-calls .scenario-list-table th:nth-child(2) {
-  width: 35%;
-}
-
-body.is-incoming-calls .scenario-list-table th:nth-child(3) {
-  width: 13%;
-}
-
-body.is-incoming-calls .scenario-list-table th:nth-child(4) {
-  width: 11%;
-  min-width: 102px;
-}
-
-.scenario-processed-header .ds-icon {
-  display: inline-block;
-  margin-left: 4px;
-  vertical-align: -3px;
-}
-
 .scenario-list-table th:last-child,
 .scenario-list-table td:last-child {
   border-right: 0;
@@ -643,82 +620,8 @@ body.is-incoming-calls .scenario-list-table th:nth-child(4) {
   cursor: default;
 }
 
-.scenario-table-footer {
-  display: none;
-}
-
-body.is-incoming-calls .scenario-table-footer {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 54px;
-  padding: 14px 12px 8px;
-  border-radius: 0 0 var(--cmgui-border-radius-large) var(--cmgui-border-radius-large);
-  background: var(--cmgui-color-bg-main-white);
-}
-
-body.is-incoming-calls .scenario-list-table {
-  border-radius: var(--cmgui-border-radius-large) var(--cmgui-border-radius-large) 0 0;
-}
-
-body.is-incoming-calls .scenario-table-footer::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 6px;
-  border-radius: 4px;
-  background: var(--cmgui-color-border-secondary);
-  content: "";
-}
-
-body.is-incoming-calls .scenario-table-footer::after {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 23%;
-  height: 6px;
-  border-radius: 4px;
-  background: var(--cmgui-color-border-primary);
-  content: "";
-}
-
-.scenario-table-pages,
-.scenario-table-size {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.scenario-table-count {
-  flex: 1 1 auto;
-  text-align: center;
-}
-
-.scenario-page-button,
-.scenario-page-tabs,
-.scenario-table-size span {
-  min-width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: var(--cmgui-border-radius-large);
-  background: var(--cmgui-color-bg-main-white);
-  color: var(--cmgui-color-text-secondary);
-  font: var(--cmgui-font-body);
-}
-
-.scenario-page-button {
-  width: 32px;
-  min-width: 32px;
-  padding: 0;
-  border-color: transparent;
-  border-radius: var(--cmgui-border-radius-button);
-}
-
-.scenario-page-button:last-child .cmgui-icon {
-  transform: rotate(180deg);
+body.is-incoming-calls .scenario-list-inner {
+  overflow-y: auto;
 }
 
 body.is-incoming-calls #holdingMessagesButton,
@@ -729,49 +632,6 @@ body.is-incoming-calls .scenario-create-channel-select,
 body.is-incoming-calls #scenarioCreateFinishToggle,
 body.is-incoming-calls #scenarioCreateFinishSettings {
   display: none !important;
-}
-
-.scenario-page-button.is-disabled {
-  background: var(--cmgui-color-bg-main-gray);
-  color: var(--cmgui-color-icon-disabled);
-}
-
-.scenario-page-tabs {
-  gap: 0;
-  padding: 4px;
-  background: var(--cmgui-color-bg-main-gray);
-  border-radius: var(--cmgui-border-radius-large);
-  box-shadow: none;
-}
-
-.scenario-page-tabs span {
-  min-width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--cmgui-border-radius-medium);
-  color: var(--cmgui-color-text-secondary);
-  font: var(--cmgui-font-body-strong);
-}
-
-.scenario-page-tabs .is-active {
-  background: var(--cmgui-color-bg-main-white);
-  color: var(--cmgui-color-text-primary);
-  box-shadow: var(--cmgui-shadow-large);
-}
-
-.scenario-table-size span {
-  min-width: 60px;
-  padding: 0 12px;
-  border-color: var(--cmgui-color-border-primary);
-  border-radius: var(--cmgui-border-radius-large);
-  background: var(--cmgui-color-bg-main-white);
-  color: var(--cmgui-color-text-primary);
-}
-
-.scenario-table-size span:last-child {
-  min-width: 80px;
-  gap: 8px;
 }
 
 #scenarioSvg {
@@ -3216,7 +3076,7 @@ body.is-holding-settings-open .holding-settings-sidebar {
   position: relative;
 }
 
-.cmgui-select .cmgui-select-field {
+.cmgui-select:not(:where(.cmgui-select-size-extrasmall)) .cmgui-select-field {
   height: 44px;
   padding: var(--cmgui-spacing-3);
   justify-content: space-between;

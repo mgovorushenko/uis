@@ -1,7 +1,19 @@
 export const departmentStorageKey = 'uis-departments-v1';
 
 export const demoExternalPbx = 'Название внешней АТС';
-export const demoEmployees=[['Демо-сотрудник 01',['ВАТС','ОМНИ','Контакт-центр']],['Демо-сотрудник 02',['ВАТС','ОМНИ','Контакт-центр']],['Демо-сотрудник 03',[],demoExternalPbx],['Демо-сотрудник 04',['ВАТС','Контакт-центр']],['Демо-сотрудник 05',['ОМНИ']],['Демо-сотрудник 06',[]],['Демо-сотрудник 07',['ВАТС']],['Демо-сотрудник 08',['ОМНИ','Контакт-центр']]].map(([name,licenses,external],i)=>({id:String(i+1),name,licenses,external,number:String(1001+i),phone:'+0 (000) 000-00-'+String(40+i),rule:i%2?'По очереди':'Одновременно',seconds:i%2?10:30}));
+export const demoEmployees=[['Демо-сотрудник 01',['ВАТС','ОМНИ','Контакт-центр']],['Демо-сотрудник 02',['ВАТС','ОМНИ','Контакт-центр']],['Демо-сотрудник 03',[],demoExternalPbx],['Демо-сотрудник 04',['ВАТС','Контакт-центр']],['Демо-сотрудник 05',['ОМНИ']],['Демо-сотрудник 06',[]],['Демо-сотрудник 07',['ВАТС']],['Демо-сотрудник 08',['ОМНИ','Контакт-центр']]].map(([name,licenses,external],i)=>({id:String(i+1),name,licenses,external,number:String(1001+i),phone:'+0 (000) 000-00-'+String(40+i),rule:i%2?'По очереди':'Одновременно',seconds:i%2?10:30,
+  ...([0,1,3,6].includes(i) ? {email: `employee-${i + 1}@example.com`} : {}),
+}));
+
+const legacyDemoEmployeeNames = new Map([
+  ['1', 'Лемаева Юлия'], ['2', 'Васнецов Николай'], ['4', 'Еваницкая Ольга'], ['7', 'Короткова Яна'],
+]);
+
+export function employeeEmail(employee) {
+  if (employee.email !== undefined) return typeof employee.email === 'string' ? employee.email.trim() : '';
+  const demo = demoEmployees.find(({id, number}) => id === employee.id && number === employee.number);
+  return demo && (demo.name === employee.name || legacyDemoEmployeeNames.get(demo.id) === employee.name) ? demo.email ?? '' : '';
+}
 
 export const demoDepartmentDirectory = [
   ['Отдел консалтинга', '7443', ['7','1','2'], '2'],

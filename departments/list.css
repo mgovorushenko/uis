@@ -86,11 +86,54 @@
 
 .department-list-filters:not([hidden]) {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
+}
+
+[test-id="option-all"] .cmgui-checkbox-label,
+[test-id$="__option-all"] .cmgui-checkbox-label {
+  font-weight: 500;
+}
+
+.directory-bulk-bar,
+.directory-bulk-buttons {
+  display: flex;
+  align-items: center;
+}
+
+.cmgui-table-header-container:has(> .directory-bulk-bar) { position: relative; }
+
+.directory-bulk-bar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  gap: 16px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--cmgui-color-bg-main-white, #fff);
+  border-bottom: 1px solid var(--cmgui-color-border-secondary, #ededed);
+  font: var(--cmgui-font-body, 14px/20px Roboto);
+}
+
+.directory-bulk-bar > span { white-space: nowrap; }
+.directory-bulk-buttons { flex: none; gap: 8px; }
+
+.directory-number-owner {
+  color: var(--cmgui-color-text-secondary, #8f8f8f);
 }
 
 .department-list-card .cmgui-table-body {
   max-height: max(300px, calc(100dvh - 332px));
+}
+
+.pbx-table .cmgui-checkbox-container-input { position: relative; }
+
+.department-list-card .cmgui-checkbox-input,
+.pbx-table .cmgui-checkbox-input {
+  width: 100%;
+  height: 100%;
 }
 
 .department-visually-hidden {
@@ -156,6 +199,12 @@
 .department-scenario-tooltip a {
   color: var(--cmgui-color-text-link, #55b4ff);
   text-decoration: none;
+}
+
+.directory-delete-dialog .cmgui-modal-footer { min-height: 84px; }
+
+.unavailable-dial-number {
+  color: var(--cmgui-color-text-error, #e03c00);
 }
 
 .department-delete-body {

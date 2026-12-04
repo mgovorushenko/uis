@@ -61,9 +61,9 @@ export function hasOutgoingErrors(rules, numberLists) {
   return !rules.otherRegionPhones.length || rules.regionRules.some(row => !row.region || !row.phones.length);
 }
 
-function RuleSelect({label, placeholder = label, value, options, onChange, multiple, width = 340, error}) {
+function RuleSelect({label, placeholder = label, value, options, onChange, multiple, width = 340, error, required = false}) {
   return <Select label={label} placeholder={placeholder} value={value || undefined} width={width}
-    mode={multiple ? 'multiple' : undefined} autoSorting={false} clearable={false}
+    mode={multiple ? 'multiple' : undefined} autoSorting={false} clearable={false} required={required}
     validation={error ? 'error' : undefined} notificationText={error ? formatHint(error) : undefined}
     onChange={onChange}>
     {options.map(option => {
@@ -139,7 +139,7 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
         value={scope} options={scopes.map(([value, label]) => ({value, label}))}
         onChange={value => field('scope', value)}/>
       {scope === 'list' && <>
-        <RuleSelect label="Список исходящих номеров" placeholder="Выберите список" value={selectedList?.value} options={listOptions}
+        <RuleSelect label="Список исходящих номеров" placeholder="Выберите список" required value={selectedList?.value} options={listOptions}
           error={attempted && !selectedList ? 'Выберите список исходящих номеров' : undefined}
           onChange={value => field('numberListId', value)}/>
         {listOptions.length === 0

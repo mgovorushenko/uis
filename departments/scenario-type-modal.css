@@ -16,7 +16,16 @@
   min-height: 32px;
   font-weight: 500;
 }
-.virtual-mode-header .virtual-mode-radio { margin: 0 5px 0 auto; }
+.virtual-mode-header .virtual-mode-radio {
+  display: block;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0 5px 0 auto;
+}
+.virtual-mode-radio .cmgui-radio-inner { display: block; }
+.virtual-mode-radio .cmgui-radio-inner::after { inset: 0; }
 .virtual-mode-radio .cmgui-radio-input:focus-visible + .cmgui-radio-inner {
   border-radius: 50%;
   outline: 2px solid var(--cmgui-color-border-accent, #49b880);

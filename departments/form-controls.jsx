@@ -1,20 +1,43 @@
-import React from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Select, List, Tooltip} from '@comagic/ui';
 
 export const ico=(name)=> <img alt="" src={'../departments/assets/'+name+'.svg'}/>;
 export function Choice({label,value,onChange,options,width=340,disabled=false,placeholder,required=false,
- multiple=false,withTags=false,showRequired=false,search=false,error}) {
+ multiple=false,withTags=false,showRequired=false,search=false,error,filterOption,displayRender}) {
  return <Select label={label} placeholder={placeholder||label} value={value||undefined}
   onChange={v=>onChange(v??(multiple?[]:''))} width={width} disabled={disabled}
   clearable={!required && !showRequired} autoSorting={false} required={showRequired}
   mode={multiple?'multiple':undefined} withTags={withTags} search={search}
+  filterOption={filterOption} displayRender={displayRender}
   validation={error?'error':undefined} notificationText={formatHint(error)}>
-  {options.map(option=>{
-   const {value, label, disabled} = typeof option === 'string' ? {value:option, label:option} : option;
-   return <List.Option key={value} value={value} disabled={disabled}>{label}</List.Option>;
-  })}
+  {options.map(choiceOption)}
  </Select>;
 }
+function choiceOption(option) {
+ const {value, label, title, disabled} = typeof option === 'string' ? {value:option, label:option} : option;
+ return <List.Option key={value} value={value} title={title} disabled={disabled}>{label}</List.Option>;
+}
+
+export function NumberWithOwner({number, owner}) {
+ return <span className="picker-person-text"><span>{number}</span>{owner && <small>{owner}</small>}</span>;
+}
+
+export function OverflowText({text, children}) {
+ const ref = useRef(null);
+ const [clipped, setClipped] = useState(false);
+ useEffect(() => {
+  const element = ref.current;
+  const measure = () => setClipped(element.scrollWidth > element.clientWidth);
+  const observer = new ResizeObserver(measure);
+  observer.observe(element);
+  measure();
+  return () => observer.disconnect();
+ }, [text]);
+ return <Hint text={clipped ? text : undefined} visible={clipped ? undefined : false}>
+  <div tabIndex={clipped ? 0 : undefined}><div className="department-cell-ellipsis" ref={ref}>{children ?? text}</div></div>
+ </Hint>;
+}
+
 export function formatHint(text) {
  return typeof text==='string'
   ? text.replace(/(?<![\p{L}\p{N}_-])(из-за|из-под|без|в|во|для|до|за|из|к|ко|между|на|над|о|об|обо|от|перед|по|под|при|про|с|со|у|через|а|и|или|но|не|ни)[ \t]+(?=\S)/giu,'$1\u00a0')

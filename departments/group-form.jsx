@@ -1,8 +1,8 @@
 import React, {useRef, useState} from 'react';
-import {Button, Checkbox, Modal, TextField, Typography} from '@comagic/ui';
-import {Choice, DialLimitCounter, Hint as Tooltip, Notice, NumberCounter, PercentCounter, equalShares, formatHint, ico} from './form-controls.jsx';
+import {Button, Checkbox, Icon, Modal, Popup, Switch, TextField, Typography} from '@comagic/ui';
+import {Choice, DialLimitCounter, Hint as Tooltip, Notice, NumberWithOwner, OverflowText, PercentCounter, equalShares, formatHint, ico} from './form-controls.jsx';
 import DialingPreview from './dialing-preview.jsx';
-import {loadPbx, pbxDialTarget} from './external-pbx-data.js';
+import {groupNumberOwner, loadPbx, pbxDialTargets, pbxNumberOwners} from './external-pbx-data.js';
 import './group-form.css';
 
 const modes = [
@@ -13,6 +13,10 @@ const sources = [
   'Все сторонние АТС', 'SIP-логины', 'SIP-транки', 'SIP-URI',
 ];
 const defaultSeconds = '30';
+const sourceGroups = [
+  {name: 'Номера сотрудников', options: sources.slice(0, 4)},
+  {name: 'Сторонние АТС', options: sources.slice(4)},
+];
 const availableNumberLines = 8;
 const demoExternalNumbers = [
   {id:'demo-login-2101', type:5, pbx:'SIP-логины — отдел продаж', number:'2101', owner:'Волкова Елена'},
@@ -30,7 +34,7 @@ function isExternalSource(source) {
 export function blankGroup() {
   return {
     id:null, kind:'group', name:'', extension:'', members:[], numberRecipients:[],
-    mode:'Одновременно на все', interval:'5', numberDialLimit:availableNumberLines, criterion:'Количество звонков', period:'1', unit:'ч', missed:true, shares:{},
+    mode:'Одновременно на все', time:defaultSeconds, disabledNumbers:[], interval:'5', numberDialLimit:availableNumberLines, criterion:'Количество звонков', period:'1', unit:'ч', missed:true, shares:{},
   };
 }
 
@@ -38,9 +42,13 @@ function usesStatistics(form) {
   return form.mode==='Равномерно' || form.mode==='По процентам';
 }
 
-function percentageError(form) {
-  if (form.mode!=='По процентам' || !form.numberRecipients.length) return '';
-  const percentages = form.numberRecipients.map(row=>Number(form.shares[row.id]));
+function enabledNumbers(form) {
+  return form.numberRecipients.filter(row => !form.disabledNumbers?.includes(row.id));
+}
+
+function percentageError(form, active = enabledNumbers(form)) {
+  if (form.mode!=='По процентам' || !active.length) return '';
+  const percentages = active.map(row=>Number(form.shares[row.id]));
   if (percentages.some(value=>!Number.isInteger(value)||value<1||value>100)) {
     return 'Укажите для каждого номера значение от 1 до 100%.';
   }
@@ -50,7 +58,7 @@ function percentageError(form) {
 
 export function validGroup(form) {
   return Boolean(form.name.trim()) && (!form.numberRecipients.length ||
-    (!percentageError(form) && (!usesStatistics(form) || Number(form.period)>=1)));
+    (/^0*[1-9]\d*$/.test(form.time) && !percentageError(form) && (!usesStatistics(form) || Number(form.period)>=1)));
 }
 
 function modeDescription(form) {
@@ -129,7 +137,7 @@ function directoryEntries(employees, source, query) {
   const allExternal=source===sources[4];
   const groups=new Map();
   const entries=employees.flatMap(employee=>{
-    const {id, name, external, number, phone, sim, sipLogin, sipTrunk, sipUri, licenses, pbxMethod}=employee;
+    const {id, name, external, number, phone, sim, sipLogin, sipTrunk, sipUri, licenses, pbxMethod, pbxId}=employee;
     const numberType = pbxMethod==='SIP-логин' ? 5 : pbxMethod==='SIP-транк' ? 6 : external ? 4 : 1;
     return [
       [number,numberType],
@@ -137,26 +145,61 @@ function directoryEntries(employees, source, query) {
       [sim,2], [sipLogin,5], [sipTrunk,6], [sipUri,7],
     ].filter(([value])=>value && value!=='Не указан').map(([value,type])=>({
       id:`${id}-${type}-${value}`, number:value, owner:name, employeeId:id, type,
-      pbx:external||sources[type], hasVats:licenses.includes('ВАТС'),
+      pbx:external||sources[type], pbxId, hasVats:licenses.includes('ВАТС'),
     }));
   });
-  if (externalDirectory) entries.push(...loadPbx({empty:false}).map(pbxDialTarget).filter(Boolean), ...demoExternalNumbers);
-  for (const {type,pbx,hasVats,employeeId,id,number,owner} of entries) {
+  if (externalDirectory) {
+    entries.unshift(...loadPbx({empty:false}).flatMap(pbxDialTargets));
+    entries.push(...demoExternalNumbers);
+  }
+  for (const {type,pbx,pbxId,detail,hasVats,employeeId,id,number,owner} of entries) {
     const matchesSource=externalDirectory
       ? type>=4 && (allExternal || type===sourceIndex)
       : sourceIndex===0 ? type<4 && hasVats : type===sourceIndex;
     if (!matchesSource) continue;
-    const row={id,number,owner,seconds:defaultSeconds, ...(employeeId && {employeeId})};
+    const row={id,number,owner, ...(employeeId && {employeeId}),
+      ...(detail && {detail}), ...(externalDirectory && !detail && {ownerKind:'externalEmployee'})};
     const name=externalDirectory?pbx:owner;
     const matchesSearch=describeNumber(row).toLocaleLowerCase('ru').includes(search) ||
       (externalDirectory && name.toLocaleLowerCase('ru').includes(search)) ||
       (digits && number.replace(/\D/g,'').includes(digits));
     if (!matchesSearch) continue;
-    const groupId=externalDirectory?`pbx:${type}:${pbx}`:`employee:${employeeId}`;
+    const groupId=externalDirectory?`pbx:${pbxId ?? `${type}:${pbx}`}`:`employee:${employeeId}`;
     if (!groups.has(groupId)) groups.set(groupId,{id:groupId,name,rows:[]});
     groups.get(groupId).rows.push(row);
   }
   return [...groups.values()];
+}
+
+function NumberSourceSelect({value, onChange}) {
+  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState([]);
+  return <Popup trigger="click" placement="bottomLeft" visible={open} onVisibleChange={setOpen}
+    className="group-source-popup" minWidth={246} content={
+      <ul className="group-source-tree" aria-label="Источники номеров">
+        {sourceGroups.map(({name, options}, index) => {
+          const shown = expanded.includes(name);
+          const id = `group-number-source-${index}`;
+          return <li key={name}>
+            <button className="group-source-branch" type="button" aria-expanded={shown} aria-controls={id}
+              onClick={() => setExpanded(current => shown ? current.filter(item => item !== name) : [...current, name])}>
+              <span className="group-number-expand" aria-hidden="true">{ico(shown?'math_minus_20':'math_plus_20')}</span>
+              {name}
+            </button>
+            <ul id={id} hidden={!shown}>
+              {options.map(option => <li key={option}>
+                <button className="group-source-option" type="button" aria-current={option === value ? 'true' : undefined}
+                  onClick={() => {onChange(option);setOpen(false);}}>{option}</button>
+              </li>)}
+            </ul>
+          </li>;
+        })}
+      </ul>
+    }>
+    <button className="group-source-trigger" type="button" aria-label={`Источник номеров: ${value}`} aria-expanded={open}>
+      <span>{value}</span><Icon component="ArrowListDown20"/>
+    </button>
+  </Popup>;
 }
 
 function NumberPicker({employees, existing, onAdd, onClose}) {
@@ -188,7 +231,7 @@ function NumberPicker({employees, existing, onAdd, onClose}) {
 
   function renderNumber(row, showOwner) {
     const label=showOwner
-      ? <span className="picker-person-text"><span>{row.number}</span><small>{row.owner}</small></span>
+      ? <NumberWithOwner number={row.number} owner={row.detail || row.owner}/>
       : row.number;
     return <div className={`group-number-option${flat?' is-flat':''}${showOwner?' picker-person':''}`} key={row.id}>
       <Checkbox label={label} checked={selected.has(row.id)} onChange={()=>toggle([row],!selected.has(row.id))}/>
@@ -203,7 +246,7 @@ function NumberPicker({employees, existing, onAdd, onClose}) {
           {searching
             ? <TextField placeholder="Поиск по номеру или имени" value={query}
                 onChange={event=>setQuery(event.target.value)} width="100%"/>
-            : <Choice value={source} onChange={setSource} options={sources} width="100%" required/>}
+            : <NumberSourceSelect value={source} onChange={setSource}/>}
           <button type="button" className="icon-button" aria-label={searching?'Закрыть поиск':'Поиск номера'}
             onClick={()=>{setSearching(!searching);setQuery('');}}>
             {ico(searching?'cancel_20':'search_16')}
@@ -254,28 +297,38 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
   const [picker,setPicker]=useState(false);
   const drag=useRef(null);
   const rows=form.numberRecipients;
+  const active = enabledNumbers(form);
+  const ownerById = pbxNumberOwners();
+  const employeeById = new Map(employees.map(employee => [employee.id, employee]));
   const percentages=form.mode==='По процентам';
   const fan=form.mode==='Веерный обзвон';
   const simultaneous=form.mode==='Одновременно на все';
   const limitsConcurrency=fan||simultaneous;
   const ordered=limitsConcurrency || ['По приоритету','По очереди'].includes(form.mode);
-  const maxNumberDialLimit=Math.min(rows.length,availableNumberLines);
-  const numberDialLimit=Math.min(maxNumberDialLimit,form.numberDialLimit??availableNumberLines);
-  const atNumberLineLimit=numberDialLimit===availableNumberLines&&rows.length>availableNumberLines;
-  const showNumberWarning=simultaneous&&numberDialLimit<rows.length;
-  const shareError=percentageError(form);
+  const maxNumberDialLimit=Math.min(active.length,availableNumberLines);
+  const numberDialLimit=Math.max(1, Math.min(maxNumberDialLimit,form.numberDialLimit??availableNumberLines));
+  const atNumberLineLimit=numberDialLimit===availableNumberLines&&active.length>availableNumberLines;
+  const showNumberWarning=simultaneous&&numberDialLimit<active.length;
+  const shareError=percentageError(form, active);
   const update=(field,value)=>setForm(current=>({...current,[field]:value}));
   const move=(from,to)=>setForm(current=>({...current,numberRecipients:moveNumber(current.numberRecipients,from,to)}));
 
   function setNumbers(numbers) {
     const membershipChanged=numbers.length!==rows.length || numbers.some(row=>!rows.some(old=>old.id===row.id));
-    setForm(current=>({...current,numberRecipients:numbers,
-      ...(membershipChanged?{shares:equalShares(numbers)}:{}),
-    }));
+    setForm(current=>{
+      const next = {...current, numberRecipients:numbers,
+        disabledNumbers:(current.disabledNumbers??[]).filter(id=>numbers.some(row=>row.id===id))};
+      if (membershipChanged) next.shares = equalShares(enabledNumbers(next));
+      return next;
+    });
   }
 
-  function updateSeconds(id, seconds) {
-    update('numberRecipients',rows.map(row=>row.id===id?{...row,seconds}:row));
+  function setParticipation(id, enabled) {
+    setForm(current=>{
+      const disabled = current.disabledNumbers ?? [];
+      const next = {...current, disabledNumbers:enabled ? disabled.filter(item=>item!==id) : [...disabled,id]};
+      return {...next, shares:equalShares(enabledNumbers(next))};
+    });
   }
 
   return <>
@@ -295,11 +348,14 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
       <h2>Список номеров</h2>
       {!!rows.length&&<>
         <div className="controls department-routing">
-          <Choice label="Порядок дозвона" value={form.mode} onChange={value=>update('mode',value)} options={modes} required/>
+          <Choice width={200} label="Порядок дозвона" value={form.mode} onChange={value=>update('mode',value)} options={modes} required/>
+          <TextField label="Дозвон, сек" placeholder="Например, 30" inputMode="numeric" width={132} required
+            value={form.time} validation={attempt&&!/^0*[1-9]\d*$/.test(form.time)?'error':undefined}
+            onChange={event=>update('time',event.target.value.replace(/\D/g,''))}/>
           <DialingPreview mode={form.mode}/>
         </div>
         <Notice>{modeDescription(form)}</Notice>
-        {limitsConcurrency&&<div className={`controls capacity group-dial-capacity ${fan?'has-interval':'is-simultaneous'}`}>
+        {limitsConcurrency&&active.length>0&&<div className={`controls capacity group-dial-capacity ${fan?'has-interval':'is-simultaneous'}`}>
           {fan&&<Choice label="Звонить следующему через" value={form.interval} onChange={value=>update('interval',value)}
             options={['5','10','15','20','30'].map(value=>({value,label:value+' сек'}))} width="100%" required/>}
           <div className="capacity-limit">
@@ -320,7 +376,7 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
             </div>
           </div>
           {showNumberWarning&&<span className="capacity-warning" role="status">
-            {formatHint(`Звонок поступит только на ${numberDialLimit===1?'первый номер':`первые ${numberDialLimit}`} из ${rows.length} номеров`)}
+            {formatHint(`Звонок поступит только на ${numberDialLimit===1?'первый номер':`первые ${numberDialLimit}`} из ${active.length} номеров`)}
           </span>}
         </div>}
         {usesStatistics(form)&&<>
@@ -343,40 +399,35 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
           <table>
             <colgroup>
               {ordered&&<col style={{width:80}}/>}
-              <col/><col style={{width:126}}/>
+              <col/><col/><col style={{width:76}}/>
               {percentages&&<col style={{width:112}}/>}
               <col style={{width:44}}/>
             </colgroup>
             <thead><tr>
               {ordered&&<th aria-label="Порядок"/>}
               <th scope="col">Номер</th>
-              <th scope="col"><span className="group-number-duration">Дозвон, сек
-                <Tooltip text="Сколько секунд звонить на этот номер в ожидании ответа">
-                  <button type="button" className="field-info" aria-label="О времени дозвона">{ico('info_20')}</button>
-                </Tooltip>
-              </span></th>
+              <th scope="col">Кому принадлежит</th>
+              <th scope="col" aria-label="Доступность"/>
               {percentages&&<th scope="col"><span className="percent-heading">Проценты
                 <Tooltip text="Распределить проценты поровну">
                   <button type="button" className="percent-reset" aria-label="Распределить проценты поровну"
-                    onClick={()=>update('shares',equalShares(rows))}>{ico('columns-20')}</button>
+                    onClick={()=>update('shares',equalShares(active))}>{ico('columns-20')}</button>
                 </Tooltip>
               </span></th>}
               <th aria-label="Действия"/>
             </tr></thead>
             <tbody>{rows.map((row,index)=><tr key={row.id} {...(ordered?dragTarget(row.id,drag,move):{})}>
               {ordered&&<td><NumberOrder rows={rows} index={index} drag={drag} onMove={move}/></td>}
-              <td>
-                <Tooltip text={describeNumber(row)}>
-                  <div className="department-cell-ellipsis">
-                    {row.number}{row.owner&&<span className="muted"> ({row.owner})</span>}
-                  </div>
-                </Tooltip>
-              </td>
-              <td className="percent-cell"><NumberCounter label={`Дозвон, сек: ${row.number}`}
-                value={row.seconds} max={999} onChange={seconds=>updateSeconds(row.id,seconds)}/></td>
+              <td><OverflowText text={row.number}/></td>
+              <td><OverflowText text={groupNumberOwner(row, employeeById, ownerById) || '—'}/></td>
+              <td><Tooltip text={form.disabledNumbers?.includes(row.id) ? 'Номер недоступен для приёма входящих звонков' : 'Номер доступен для приёма входящих звонков'}>
+                <span className="availability-switch"><Switch checked={!form.disabledNumbers?.includes(row.id)}
+                  ref={button=>button?.setAttribute('aria-label', 'Доступность: ' + row.number)}
+                  onChange={enabled=>setParticipation(row.id,enabled)}/></span>
+              </Tooltip></td>
               {percentages&&<td className="percent-cell">
-                <PercentCounter name={row.number} value={form.shares[row.id]??''}
-                  onChange={value=>update('shares',{...form.shares,[row.id]:value})}/>
+                {!form.disabledNumbers?.includes(row.id) ? <PercentCounter name={row.number} value={form.shares[row.id]??''}
+                  onChange={value=>update('shares',{...form.shares,[row.id]:value})}/> : '—'}
               </td>}
               <td><button type="button" className="icon-button" aria-label={`Удалить номер ${row.number}`}
                 onClick={()=>setNumbers(rows.filter(item=>item.id!==row.id))}>{ico('delete_20')}</button></td>
