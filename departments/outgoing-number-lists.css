@@ -27,6 +27,24 @@
   background: var(--cmgui-color-bg-main-white);
   overflow: hidden;
 }
+.outgoing-number-list-table .cmgui-table-header-cell-th:first-child
+  :is(.cmgui-table-header-cell-title-container, .cmgui-table-header-cell-title-container-content) {
+  align-items: center;
+}
+.outgoing-number-list-table .cmgui-checkbox-wrapper {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+}
 .outgoing-number-list-empty {
   min-height: max(340px, calc(100dvh - 92px));
+}
+.outgoing-number-edit {
+  display: grid;
+  gap: var(--cmgui-spacing-4);
+}
+.outgoing-number-edit .outgoing-number-edit-actions {
+  display: flex;
+  flex-flow: row nowrap;
+  gap: var(--cmgui-spacing-3);
 }

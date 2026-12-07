@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Button, DatePicker, Icon, List, Modal, Popup, Select, Table, Tag, TextField} from '@comagic/ui';
 import dayjs from 'dayjs';
 import {Choice, Hint, formatHint} from './form-controls.jsx';
-import {DirectoryBulkBar} from './department-list.jsx';
+import {DirectoryBulkBar, DirectoryOptionCreate, DirectoryOptionSettings} from './department-list.jsx';
 import {SimpleScenarioForm} from './simple-call-scenario.jsx';
 import ScenarioTypeModal from './scenario-type-modal.jsx';
 import {csvExport, sheetsContent, xlsxExport} from './virtual-pbx-export.js';
@@ -46,9 +46,10 @@ function ScenarioEditor({number, scenarios, active, onVisibleChange, onSave, onC
       <button type="button" className={choice === item.id ? 'is-selected' : ''} onClick={() => {setChoice(item.id); setChoicesOpen(false);}}>
         {item.name}
       </button>
-      <a href={scenarioUrl(number.id, item.id)} onClick={item.simpleSettings ? event => openSimple(event, item) : undefined} aria-label={'Настроить ' + item.name} title="Настроить">{icon('Settings20')}</a>
+      <DirectoryOptionSettings href={scenarioUrl(number.id, item.id)} label={'Настроить ' + item.name}
+        onClick={item.simpleSettings ? event => openSimple(event, item) : undefined}/>
     </div>)}
-    <button type="button" className="virtual-scenario-create" onClick={onCreate}>{icon('Add20')}Создать новый сценарий</button>
+    <DirectoryOptionCreate onClick={onCreate}>Создать новый сценарий</DirectoryOptionCreate>
   </div>;
   const content = <div className="virtual-scenario-popover">
     <div className="virtual-inline-form">

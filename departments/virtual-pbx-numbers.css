@@ -190,8 +190,7 @@ tr:hover .virtual-reveal-action,
 .virtual-scenario-option:hover,
 .virtual-scenario-option:focus-within,
 .virtual-export-menu button:hover { background: var(--cmgui-color-bg-main-gray-light, #f2f2f2); }
-.virtual-scenario-option button,
-.virtual-scenario-create,
+.virtual-scenario-option > button,
 .virtual-export-menu button {
   border: 0;
   background: transparent;
@@ -201,28 +200,9 @@ tr:hover .virtual-reveal-action,
   min-height: 44px;
   color: inherit;
 }
-.virtual-scenario-option button { flex: 1; min-width: 0; }
+.virtual-scenario-option > button { flex: 1; min-width: 0; }
 .virtual-scenario-option button.is-selected { font-weight: 500; }
-.virtual-scenario-option a {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-right: 6px;
-  color: inherit;
-  opacity: 0;
-}
-.virtual-scenario-option:hover a, .virtual-scenario-option:focus-within a { opacity: 1; }
-.virtual-scenario-create {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  width: 100%;
-  border-radius: 0;
-  border-top: 1px solid #ededed;
-}
+
 .virtual-export-menu { display: grid; padding: 12px; min-width: 240px; }
 
 @media (max-width: 620px) {

@@ -90,6 +90,18 @@ export function directorySelectionColumn(rows, selected, setSelected) {
   };
 }
 
+export function DirectoryOptionSettings({label, href, onClick}) {
+  const Element = href ? 'a' : 'button';
+  return <Element {...(href ? {href} : {type: 'button'})} className="directory-option-settings"
+    aria-label={label} title="Настроить" onClick={onClick}><Icon component="Settings20"/></Element>;
+}
+
+export function DirectoryOptionCreate({children, onClick}) {
+  return <button type="button" className="directory-option-create" onClick={onClick}>
+    <Icon component="Add20"/>{children}
+  </button>;
+}
+
 export function DirectoryBulkBar({count, children}) {
   const anchor = useRef(null);
   const [placement, setPlacement] = useState(null);

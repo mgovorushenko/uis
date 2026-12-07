@@ -3,13 +3,13 @@ import {Select, List, Tooltip} from '@comagic/ui';
 
 export const ico=(name)=> <img alt="" src={'../departments/assets/'+name+'.svg'}/>;
 export function Choice({label,value,onChange,options,width=340,disabled=false,placeholder,required=false,
- multiple=false,withTags=false,showRequired=false,search=false,error,filterOption,displayRender}) {
+ multiple=false,withTags=false,showRequired=false,search=false,error,invalid=false,filterOption,displayRender}) {
  return <Select label={label} placeholder={placeholder||label} value={value||undefined}
   onChange={v=>onChange(v??(multiple?[]:''))} width={width} disabled={disabled}
   clearable={!required && !showRequired} autoSorting={false} required={showRequired}
   mode={multiple?'multiple':undefined} withTags={withTags} search={search}
   filterOption={filterOption} displayRender={displayRender}
-  validation={error?'error':undefined} notificationText={formatHint(error)}>
+  validation={invalid||error?'error':undefined} notificationText={formatHint(error)}>
   {options.map(choiceOption)}
  </Select>;
 }

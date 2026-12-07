@@ -3,7 +3,7 @@ import {flushSync} from 'react-dom';
 import {Button, Icon, List, Select, Switch, TextField, Typography} from '@comagic/ui';
 import {DialLimitCounter, Hint, Notice, formatHint, ico} from './form-controls.jsx';
 import {connectionMethods, externalEmployeeName} from './external-pbx-data.js';
-import {loadOutgoingNumberLists, outgoingListsKey} from './outgoing-number-lists-data.js';
+import {loadOutgoingNumberLists, normalizeOutgoingLists, outgoingListsKey} from './outgoing-number-lists-data.js';
 import OutgoingCallRules, {hasOutgoingErrors} from './external-pbx-outgoing.jsx';
 
 const server = 'pbx.example.test';
@@ -146,12 +146,13 @@ function EmployeeRows({rows, onChange, attempted, errors}) {
 }
 
 export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
-  const [form, setForm] = useState(initial);
+  const [numberLists, setNumberLists] = useState(loadOutgoingNumberLists);
+  const [initialForm] = useState(() => ({...initial, outgoing: normalizeOutgoingLists(initial.outgoing, numberLists)}));
+  const [form, setForm] = useState(initialForm);
   const [attempted, setAttempted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [numberLists, setNumberLists] = useState(loadOutgoingNumberLists);
   const [login, trunk, uri] = connectionMethods.map(method => form.method === method);
-  const dirty = JSON.stringify(initial) !== JSON.stringify(form);
+  const dirty = JSON.stringify(initialForm) !== JSON.stringify(form);
   const field = (key, value) => setForm(current => ({...current, [key]: value}));
   const close = () => dirty ? window.unsavedChanges.confirm(onClose) : onClose();
 
@@ -290,7 +291,8 @@ export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
           <Info label="О внутреннем номере АТС" text="По этому внутреннему номеру можно позвонить в стороннюю АТС."/>
         </div>
         {!uri && <OutgoingCallRules rules={form.outgoing} attempted={attempted}
-          allowTrunk={trunk} numberLists={numberLists} onChange={value => field('outgoing', value)}/>}
+          allowTrunk={trunk} numberLists={numberLists} onListsChange={setNumberLists}
+          onChange={value => field('outgoing', value)}/>}
       </section>
 
       {!uri && <section className="card pbx-stack">

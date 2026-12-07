@@ -238,3 +238,37 @@
     width: 100%;
   }
 }
+
+.directory-option-settings {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: 6px;
+  color: inherit;
+  opacity: 0;
+}
+.virtual-scenario-option:is(:hover, :focus-within) .directory-option-settings,
+.cmgui-list-option:is(:hover, :focus-within) .directory-option-settings { opacity: 1; }
+.directory-option-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 12px 16px;
+  color: inherit;
+  border-radius: 0;
+  border-top: 1px solid #ededed;
+}
+.cmgui-select-popup-footer .directory-option-create {
+  border-top: 0;
+  margin-top: 0;
+}

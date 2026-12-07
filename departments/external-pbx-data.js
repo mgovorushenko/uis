@@ -10,7 +10,7 @@ function makeOutgoingRules(pbx = {}) {
     : pbx.numberMode === 'trunk' && pbx.method === 'SIP-транк' ? 'trunk' : 'fixed';
   return {
     mode, scope: 'all', fixedPhone: number, defaultPhone: number,
-    allowedPhones: [], regionRules: [], otherRegionPhones: [number],
+    regionRules: [], otherRegionListIds: [],
   };
 }
 
