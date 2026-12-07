@@ -34,11 +34,12 @@ function companyPhones() {
   return [...outboundPhones, ...(window.virtualPbxDirectory?.readNumbers() ?? []).map(row => row.number)];
 }
 
-function PhoneChoice({label, value, phones, owners, multiple, width = 380, error, invalid, onChange}) {
+function PhoneChoice({label, value, phones, owners, multiple, width = 380, showSelectAll, error, invalid, onChange}) {
   const options = [...new Set(phones)].map(value => ({
     value, label: <NumberWithOwner number={value} owner={owners.get(phoneDigits(value))}/>,
   }));
   return <Choice label={label} showRequired multiple={multiple} search width={width} value={value} options={options}
+    showSelectAll={showSelectAll} selectAllText={showSelectAll ? 'Выбрать все' : undefined}
     displayRender={multiple ? values => values?.join(', ') : value => value}
     filterOption={(input, {value}) => {
       const query = String(input ?? '').trim().toLocaleLowerCase('ru');
@@ -190,7 +191,7 @@ export function NumberListForm({initial, directory, onCancel, onSave, modal = fa
     <TextField label="Название" placeholder="Введите название" required width={380} value={form.name}
       validation={attempted && nameError ? 'error' : undefined} notificationText={attempted ? nameError : undefined}
       onChange={event => field('name', event.target.value)}/>
-    <PhoneChoice label="Номера" multiple value={form.phones} phones={[...companyPhones(), ...form.phones]} owners={owners}
+    <PhoneChoice label="Номера" multiple showSelectAll value={form.phones} phones={[...companyPhones(), ...form.phones]} owners={owners}
       error={attempted ? phonesError : undefined} onChange={value => field('phones', value)}/>
     <Choice label="Доступна для сотрудников" required multiple withTags search width={380} value={form.employeeIds} options={employeeOptions}
       error={attempted ? accessError : undefined} onChange={value => field('employeeIds', value)}/>
