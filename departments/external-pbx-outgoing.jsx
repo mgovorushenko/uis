@@ -42,7 +42,7 @@ const modes = {
 };
 const scopes = [
   ['all', 'Все номера компании'],
-  ['list', 'Список исходящих номеров'],
+  ['list', 'Списки исходящих номеров'],
   ['regions', 'Выбранные списки по регионам'],
 ];
 const scopeLabels = {
@@ -58,7 +58,7 @@ export function hasOutgoingErrors(rules, numberLists) {
     return Boolean(modes[rules.mode]?.fallback && !rules.defaultPhone);
   }
   const validIds = new Set(numberLists.filter(list => list.phones.length).map(list => list.id));
-  if (rules.scope === 'list') return !validIds.has(rules.numberListId);
+  if (rules.scope === 'list') return !hasValidLists(rules.numberListIds, validIds);
   return !hasValidLists(rules.otherRegionListIds, validIds) ||
     rules.regionRules.some(row => !row.region || !hasValidLists(row.listIds, validIds));
 }
@@ -79,7 +79,7 @@ function RuleSelect({label, placeholder = label, value, options, onChange, multi
   </Select>;
 }
 
-function OutgoingListPicker({options, onEditList, multiple, value, onChange, ...props}) {
+function OutgoingListPicker({options, onEditList, value, onChange, ...props}) {
   const [open, setOpen] = useState(false);
   function settings(option) {
     return <DirectoryOptionSettings label={`Настроить «${option.label}»`} onClick={event => {
@@ -88,19 +88,15 @@ function OutgoingListPicker({options, onEditList, multiple, value, onChange, ...
       onEditList(option.value);
     }}/>;
   }
-  return <RuleSelect {...props} multiple={multiple} value={value} onChange={onChange}
-    options={multiple ? options : options.map(option => ({...option,
-      label: <span className="pbx-list-option"><span>{option.label}</span>{settings(option)}</span>,
-    }))}
-    displayRender={multiple ? undefined : id => options.find(option => option.value === id)?.label}
-    optionSuffix={multiple ? record => {
+  return <RuleSelect {...props} multiple value={value} onChange={onChange} options={options}
+    optionSuffix={record => {
       const option = options.find(option => option.value === record.value);
       return option && settings(option);
-    } : undefined}
+    }}
     popupVisible={open} onVisibleChange={setOpen}
     popupFooter={<DirectoryOptionCreate onClick={() => {
       setOpen(false);
-      onEditList(null, id => onChange(multiple ? [...value, id] : id));
+      onEditList(null, id => onChange([...value, id]));
     }}>Создать новый список</DirectoryOptionCreate>}/>;
 }
 
@@ -108,7 +104,7 @@ function RegionRows({rows, otherListIds, listOptions, attempted, onEditList, onR
   const validIds = new Set(listOptions.map(option => option.value));
 
   function listField(ids, onChange) {
-    return <OutgoingListPicker placeholder="Выберите списки" multiple width="100%" value={ids.filter(id => validIds.has(id))}
+    return <OutgoingListPicker placeholder="Выберите списки" width="100%" value={ids.filter(id => validIds.has(id))}
       options={listOptions} onEditList={onEditList} onChange={onChange}
       error={attempted && !hasValidLists(ids, validIds) ? 'Выберите хотя бы один список' : undefined}/>;
   }
@@ -154,7 +150,8 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
   const choices = Object.entries(modes).filter(([value]) => allowTrunk || value !== 'trunk');
   const rule = modes[mode];
   const listOptions = numberLists.filter(list => list.phones.length).map(list => ({value: list.id, label: list.name}));
-  const selectedList = listOptions.find(list => list.value === rules.numberListId);
+  const validListIds = new Set(listOptions.map(option => option.value));
+  const selectedLists = rules.numberListIds.filter(id => validListIds.has(id));
   const showScopes = mode !== 'fixed' && mode !== 'trunk';
   const showFallback = Boolean(rule.fallback && (scope === 'all' || mode === 'trunk'));
   const phones = [...new Set([...outboundPhones, fixedPhone, defaultPhone].filter(Boolean))];
@@ -199,10 +196,10 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
         value={scope} options={scopes.map(([value, label]) => ({value, label}))}
         onChange={value => field('scope', value)}/>
       {scope === 'list' && <>
-        <OutgoingListPicker label="Список исходящих номеров" placeholder="Выберите список" required value={selectedList?.value}
+        <OutgoingListPicker label="Списки исходящих номеров" placeholder="Выберите списки" required value={selectedLists}
           options={listOptions} onEditList={openListEditor}
-          error={attempted && !selectedList ? 'Выберите список исходящих номеров' : undefined}
-          onChange={value => field('numberListId', value)}/>
+          error={attempted && !hasValidLists(rules.numberListIds, validListIds) ? 'Выберите хотя бы один список' : undefined}
+          onChange={value => field('numberListIds', value)}/>
         {!!listOptions.length && rule.listHint && <Notice>{rule.listHint}</Notice>}
       </>}
       {scope === 'regions' && <>

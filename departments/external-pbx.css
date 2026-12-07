@@ -28,20 +28,6 @@
   padding-inline: 0;
 }
 .pbx-outgoing .cmgui-select-container { max-width: 100%; }
-.pbx-list-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--cmgui-spacing-2);
-}
-.pbx-list-option > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pbx-list-option > .directory-option-settings {
-  height: 20px;
-  margin-inline-end: 0;
-}
 .pbx-region-rule {
   display: grid;
   grid-template-columns: minmax(0, 340px) 44px minmax(0, 1fr) 44px;

@@ -76,6 +76,10 @@ export function storeOutgoingNumberLists(rows) {
   localStorage.setItem(outgoingListsKey, JSON.stringify(rows));
 }
 
+function directListIds(rules) {
+  return rules.numberListIds ?? (rules.numberListId ? [rules.numberListId] : []);
+}
+
 export function normalizeOutgoingLists(rules, lists) {
   function matchingList(phones = []) {
     const wanted = new Set(phones.map(outgoingPhoneKey));
@@ -89,11 +93,11 @@ export function normalizeOutgoingLists(rules, lists) {
     const id = matchingList(phones);
     return id ? [id] : [];
   };
-  const {allowedPhones, otherRegionPhones, regionRules = [], ...rest} = rules;
+  const {allowedPhones, otherRegionPhones, regionRules = [], numberListId, ...rest} = rules;
   return {
     ...rest,
     scope: rules.scope === 'selected' ? 'list' : rules.scope,
-    ...(rules.scope === 'selected' && {numberListId: matchingList(allowedPhones) ?? ''}),
+    numberListIds: rules.scope === 'selected' ? matches(allowedPhones) : directListIds(rules),
     otherRegionListIds: rules.otherRegionListIds ?? matches(otherRegionPhones),
     regionRules: regionRules.map(({phones, ...row}) => ({...row, listIds: row.listIds ?? matches(phones)})),
   };
@@ -115,7 +119,7 @@ export function outgoingListReferences(rows = loadPbx({empty: false})) {
   const references = new Map();
   for (const {id, name, method, outgoing} of rows) {
     if (method === 'SIP-URI' || outgoing.mode === 'fixed' || outgoing.mode === 'trunk') continue;
-    const listIds = outgoing.scope === 'list' ? [outgoing.numberListId]
+    const listIds = outgoing.scope === 'list' ? directListIds(outgoing)
       : outgoing.scope === 'regions' ? regionalListIds(outgoing) : [];
     for (const listId of new Set(listIds.filter(Boolean))) {
       if (!references.has(listId)) references.set(listId, []);
@@ -137,7 +141,8 @@ export function deleteOutgoingNumberLists(ids, replacements, {empty = false, sto
   const pbx = loadPbx({empty: false, storage});
   const references = outgoingListReferences(pbx);
   if (ids.some(id => references.has(id) && !eligible.has(replacements[id]))) return null;
-  const needsReplacement = ({outgoing}) => removing.has(outgoing.numberListId) || regionalListIds(outgoing).some(id => removing.has(id));
+  const needsReplacement = ({outgoing}) =>
+    [...directListIds(outgoing), ...regionalListIds(outgoing)].some(id => removing.has(id));
   const referencesChanged = pbx.some(needsReplacement);
   const previousPbx = referencesChanged ? storage.getItem(pbxStorageKey) : null;
   if (referencesChanged) {
@@ -146,7 +151,8 @@ export function deleteOutgoingNumberLists(ids, replacements, {empty = false, sto
     const updatedPbx = pbx.map(row => needsReplacement(row) ? {
       ...row, outgoing: {
         ...row.outgoing,
-        numberListId: replace(row.outgoing.numberListId),
+        numberListId: undefined,
+        numberListIds: replaceAll(directListIds(row.outgoing)),
         otherRegionListIds: replaceAll(row.outgoing.otherRegionListIds),
         regionRules: row.outgoing.regionRules?.map(rule => ({...rule, listIds: replaceAll(rule.listIds)})),
       },
