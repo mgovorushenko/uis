@@ -173,12 +173,11 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
     }
     const next = editing ? current.map(item => item.id === list.id ? list : item) : [...current, list];
     try {
-      storeOutgoingNumberLists(next);
+      onListsChange(storeOutgoingNumberLists(next));
     } catch {
       setSaveError('Не удалось сохранить список');
       return;
     }
-    onListsChange(next);
     editor.onCreated?.(list.id);
     setEditor(null);
   }

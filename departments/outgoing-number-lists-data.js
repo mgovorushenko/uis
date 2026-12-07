@@ -2,6 +2,7 @@ import {demoDepartmentDirectory, demoEmployees, departmentStorageKey} from './de
 import {externalPbxEmployees, loadPbx, outboundPhones, pbxStorageKey} from './external-pbx-data.js';
 
 export const outgoingListsKey = 'uis-outgoing-number-lists-v1';
+const outgoingListSequenceKey = 'uis-outgoing-number-list-sequence-v1';
 export const outgoingPhoneKey = value => String(value ?? '').replace(/\D/g, '');
 
 export function sharedOutgoingPhones(lists) {
@@ -58,22 +59,36 @@ export function planOutgoingNumberEdit(lists, {action, source, phones}) {
 
 const demoLists = Array.from({length: 6}, (_, index) => ({
   id: 'demo-outgoing-' + (index + 1),
+  displayId: index + 1,
   name: 'Название группы_' + (index + 1),
   phones: Array.from({length: 3}, (_, offset) => outboundPhones[(index + offset) % outboundPhones.length]),
   employeeIds: index % 2 ? ['2'] : ['1', '4'],
   departmentIds: ['demo-1', 'demo-2', 'demo-3'],
 }));
 
+function lastDisplayId(rows) {
+  return rows.reduce((max, row) => Math.max(max, row.displayId ?? 0), 0);
+}
+
+function assignDisplayIds(rows, last = lastDisplayId(rows)) {
+  return rows.map(row => row.displayId ? row : {...row, displayId: ++last});
+}
+
 export function loadOutgoingNumberLists({empty = false, storage = localStorage} = {}) {
   try {
     const saved = JSON.parse(storage.getItem(outgoingListsKey));
-    if (Array.isArray(saved)) return saved;
+    if (Array.isArray(saved)) return assignDisplayIds(saved);
   } catch {}
   return empty ? [] : demoLists;
 }
 
-export function storeOutgoingNumberLists(rows) {
-  localStorage.setItem(outgoingListsKey, JSON.stringify(rows));
+export function storeOutgoingNumberLists(rows, {empty = false, storage = localStorage} = {}) {
+  const previous = loadOutgoingNumberLists({empty, storage});
+  const last = Math.max(Number(storage.getItem(outgoingListSequenceKey)) || 0, lastDisplayId(previous), lastDisplayId(rows));
+  const next = assignDisplayIds(rows, last);
+  storage.setItem(outgoingListSequenceKey, String(Math.max(last, lastDisplayId(next))));
+  storage.setItem(outgoingListsKey, JSON.stringify(next));
+  return next;
 }
 
 function directListIds(rules) {
@@ -160,7 +175,7 @@ export function deleteOutgoingNumberLists(ids, replacements, {empty = false, sto
     storage.setItem(pbxStorageKey, JSON.stringify(updatedPbx));
   }
   try {
-    storage.setItem(outgoingListsKey, JSON.stringify(remaining));
+    storeOutgoingNumberLists(remaining, {empty, storage});
   } catch (error) {
     if (referencesChanged) {
       if (previousPbx === null) storage.removeItem(pbxStorageKey);

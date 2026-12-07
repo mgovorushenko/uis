@@ -328,8 +328,7 @@ export default function OutgoingNumberLists() {
 
   function commit(next) {
     try {
-      storeOutgoingNumberLists(next);
-      setLists(next);
+      setLists(storeOutgoingNumberLists(next, {empty: empty()}));
       setError('');
       return true;
     } catch {
@@ -392,7 +391,7 @@ export default function OutgoingNumberLists() {
   const departmentNames = row => row.departmentIds.map(id => directory.departments.get(id) ?? 'Отдел недоступен');
   const usageNames = row => (references.get(row.id) ?? []).map(ref => ref.name);
   const sortValue = {
-    name: row => row.name, phones: row => row.phones.join(', '), usage: row => usageNames(row).join(', '),
+    name: row => row.name, id: row => row.displayId, phones: row => row.phones.join(', '), usage: row => usageNames(row).join(', '),
     employees: row => employeeNames(row).join(', '), departments: row => departmentNames(row).join(', '),
   };
   if (sort.order) visible.sort((a, b) => (sort.order === 'asc' ? 1 : -1) * collator.compare(sortValue[sort.key](a), sortValue[sort.key](b)));
@@ -404,6 +403,7 @@ export default function OutgoingNumberLists() {
     {title: 'Название', key: 'name', dataIndex: 'name', width: '18%',
       render: (name, row) => <button type="button" className="department-name-button department-cell-ellipsis" title={name}
         onClick={() => openForm(row)}>{name}</button>},
+    {title: 'ID', key: 'id', dataIndex: 'displayId', width: 72},
     {title: 'Номера', key: 'phones', dataIndex: 'phones', render: values => <ListCell values={values}/>},
     {title: 'Доступна для сотрудников', key: 'employees', dataIndex: 'employeeIds',
       render: ids => <UsageLinks references={accessLinks(ids, directory.employees,
@@ -418,9 +418,9 @@ export default function OutgoingNumberLists() {
         onDelete={() => {setError(''); setDeletingIds([row.id]);}}/>},
   ];
   function downloadLists() {
-    csvExport(visible.map(row => [row.name, row.phones.join(', '), employeeNames(row).join(', '),
+    csvExport(visible.map(row => [row.name, row.displayId, row.phones.join(', '), employeeNames(row).join(', '),
       departmentNames(row).join(', '), usageNames(row).join(', ')]),
-    {name: title, columns: ['Название', 'Номера', 'Доступна для сотрудников', 'Доступна для отделов', 'Где используется']});
+    {name: title, columns: ['Название', 'ID', 'Номера', 'Доступна для сотрудников', 'Доступна для отделов', 'Где используется']});
   }
   const addButton = <Button prefix={<Icon component="Add20"/>} onClick={() => openForm(blankList())}>Добавить список</Button>;
 
