@@ -147,7 +147,7 @@ function EmployeeRows({rows, onChange, attempted, errors}) {
 
 export default function ExternalPbxForm({initial, onSave, onClose, notify}) {
   const [numberLists, setNumberLists] = useState(loadOutgoingNumberLists);
-  const [initialForm] = useState(() => ({...initial, outgoing: normalizeOutgoingLists(initial.outgoing, numberLists)}));
+  const [initialForm] = useState(() => ({...initial, outgoing: normalizeOutgoingLists(initial.outgoing)}));
   const [form, setForm] = useState(initialForm);
   const [attempted, setAttempted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);

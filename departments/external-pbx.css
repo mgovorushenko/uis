@@ -30,14 +30,14 @@
 .pbx-outgoing .cmgui-select-container { max-width: 100%; }
 .pbx-region-rule {
   display: grid;
-  grid-template-columns: minmax(0, 340px) 44px minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr) 44px;
   gap: var(--cmgui-spacing-2);
   align-items: start;
   width: 100%;
 }
 .pbx-region-arrow { justify-self: center; margin-top: var(--cmgui-spacing-3); }
 @media (max-width: 600px) {
-  .pbx-region-rule { grid-template-columns: minmax(0, 1.4fr) 20px minmax(0, 1fr) 44px; }
+  .pbx-region-rule { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 44px; }
 }
 .pbx-connection-option { display: block; }
 .pbx-connection-details {
@@ -129,4 +129,10 @@
 }
 @media (max-width: 650px) {
   .pbx-page > header h1 { white-space: normal; }
+}
+.pbx-region-source, .pbx-region-source .cmgui-radio-group {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: var(--cmgui-spacing-2);
 }

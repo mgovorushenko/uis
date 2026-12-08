@@ -30,6 +30,7 @@ prototype-rail { display: contents; }
 
 .prototype-rail-stack { display: grid; justify-items: center; gap: 4px; }
 .prototype-rail-logo { display: block; margin-bottom: 4px; }
+button.prototype-rail-logo { padding: 0; border: 0; background: transparent; cursor: pointer; }
 .prototype-rail-logo img { display: block; }
 
 .prototype-rail-button,

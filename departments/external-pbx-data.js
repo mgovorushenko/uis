@@ -69,9 +69,16 @@ export function loadPbx({empty = new URLSearchParams(location.search).get('empty
     if (Array.isArray(saved)) {
       return saved.map(pbx => ({
         ...pbx,
+        name: pbx.name ?? '',
+        uri: pbx.uri ?? '',
+        extension: String(pbx.extension ?? ''),
+        channels: pbx.channels ?? 30,
+        endpoints: pbx.endpoints?.length ? pbx.endpoints : [{host: '', port: '5060'}],
+        inbound: pbx.inbound?.length ? pbx.inbound : [{host: '', port: '5060'}],
+        outbound: pbx.outbound?.length ? pbx.outbound : [{host: '', port: '5060'}],
         method: connectionMethods.includes(pbx.method) ? pbx.method : connectionMethods[0],
         employees: pbx.employees ?? [],
-        outgoing: pbx.outgoing ?? makeOutgoingRules(pbx),
+        outgoing: {...makeOutgoingRules(pbx), ...pbx.outgoing},
       }));
     }
   } catch {}

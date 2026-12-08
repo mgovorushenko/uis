@@ -1,0 +1,92 @@
+.sip-numbers-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cmgui-spacing-2);
+  margin-bottom: var(--cmgui-spacing-4);
+}
+.sip-numbers-table .cmgui-table-header-cell-th:first-child
+  :is(.cmgui-table-header-cell-title-container, .cmgui-table-header-cell-title-container-content) {
+  align-items: center;
+}
+.sip-numbers-table .cmgui-table-header-cell-th:first-child .cmgui-checkbox-wrapper,
+.sip-numbers-table .cmgui-table-cell-td:first-child .cmgui-checkbox-wrapper {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+}
+.sip-status {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: var(--cmgui-color-icon-secondary);
+}
+.sip-status.is-registered { background: var(--cmgui-color-bg-button-primary); }
+.sip-cell-control, .sip-numbers-section-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--cmgui-spacing-2);
+  justify-content: space-between;
+}
+.sip-cell-control button { opacity: 0; }
+.sip-cell-control:is(:hover, :focus-within) button { opacity: 1; }
+.sip-numbers-section-heading { width: 100%; flex-wrap: wrap; }
+.sip-numbers-section-heading button:disabled { opacity: .5; }
+.sip-numbers-form h1 { white-space: normal; }
+.sip-numbers-form .pbx-stack > .table { align-self: stretch; }
+.sip-numbers-section-heading .sip-copy-settings {
+  color: var(--cmgui-color-text-accent);
+}
+.sip-credentials {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--cmgui-spacing-2);
+  row-gap: var(--cmgui-spacing-4);
+  margin: 0;
+}
+.sip-credentials dt { color: var(--cmgui-color-text-secondary); }
+.sip-credentials dd { margin: 0; }
+.sip-bulk-radio.cmgui-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cmgui-spacing-2);
+}
+.sip-bulk-settings .cmgui-select-container, .sip-numbers-form .cmgui-select-container {
+  max-width: 100%;
+}
+.sip-number-link { color: var(--cmgui-color-text-primary); }
+.sip-number-link:hover { color: var(--cmgui-color-text-secondary); }
+.sip-bulk-action { display: inline-flex; }
+.sip-table-channels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.sip-table-channel-arrows {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.sip-table-channel-arrows > button {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.sip-table-channel-arrows > button:disabled {
+  opacity: .3;
+  cursor: default;
+}
+.sip-table-channel-arrows > button:not(:disabled):hover {
+  background: var(--cmgui-color-bg-main-gray-light);
+  border-radius: var(--cmgui-border-radius-small);
+}
+.sip-numbers-table { position: relative; }
+.sip-row-actions { align-items: center; }

@@ -34,10 +34,21 @@
     if (event.key === "Escape") event.stopPropagation();
   });
 
+  function updateLanguage() {
+    const english = document.documentElement.lang === 'en';
+    dialog.querySelector('h2').textContent = english ? 'Unsaved changes' : 'Изменения не сохранены';
+    dialog.querySelector('p').textContent = english ? 'Your changes will not be saved. Are you sure you want to leave?'
+      : 'Внесенные изменения не будут сохранены. Вы точно хотите выйти?';
+    dialog.querySelector('.unsaved-changes-close').setAttribute('aria-label', english ? 'Close' : 'Закрыть');
+    dialog.querySelector('footer [value="discard"]').textContent = english ? 'Leave' : 'Выйти';
+    dialog.querySelector('footer [value="cancel"]').textContent = english ? 'Cancel' : 'Отменить';
+  }
+
   function confirm(action) {
     if (dialog.open || discard) return;
     discard = action;
     dialog.returnValue = "cancel";
+    updateLanguage();
     dialog.showModal();
   }
 

@@ -1,7 +1,8 @@
-import React, {useState} from 'react';
-import {Button, Icon, List, Select, TextField, Typography} from '@comagic/ui';
+import React, {useId, useState} from 'react';
+import {Button, Icon, List, Radio, RadioGroup, Select, TextField, Typography} from '@comagic/ui';
 import {Notice, formatHint} from './form-controls.jsx';
 import {outboundPhones} from './external-pbx-data.js';
+import {companyOutgoingPhones, outgoingRegions, uniquePhones, withoutExcludedPhones} from './outgoing-call-rules.js';
 import {DirectoryOptionCreate, DirectoryOptionSettings} from './department-list.jsx';
 import {blankList, NumberListForm} from './outgoing-number-lists.jsx';
 import {loadOutgoingNumberLists, outgoingListDirectory, storeOutgoingNumberLists} from './outgoing-number-lists-data.js';
@@ -40,38 +41,45 @@ const modes = {
     fallback: 'Если в INVITE будет передан номер не из вашей номерной емкости или другое недопустимое значение, отображать номер по умолчанию:',
   },
 };
+export const outgoingModeLabel = mode => modes[mode]?.label ?? '';
+export const outgoingFallbackPhone = rules =>
+  rules.mode === 'fixed' ? rules.fixedPhone : rules.scope === 'all' && modes[rules.mode]?.fallback ? rules.defaultPhone : '';
 const scopes = [
   ['all', 'Все номера компании'],
+  ['selected', 'Выбранные номера'],
   ['list', 'Списки исходящих номеров'],
-  ['regions', 'Выбранные списки по регионам'],
+  ['regions', 'Номера по региону клиента'],
 ];
 const scopeLabels = {
   'familiar:all': 'Из каких номеров выбирать',
-  'random:regions': 'Какие номера можно показывать клиенту при звонке с SIP-номера',
 };
-const regions = ['г. Москва', 'г. Санкт-Петербург', 'Московская область', 'Ленинградская область',
-  'Краснодарский край', 'Республика Татарстан', 'Свердловская область', 'Новосибирская область'];
 
 export function hasOutgoingErrors(rules, numberLists) {
   if (rules.mode === 'fixed') return !rules.fixedPhone;
   if (rules.mode === 'trunk' || rules.scope === 'all') {
-    return Boolean(modes[rules.mode]?.fallback && !rules.defaultPhone);
+    if (rules.mode !== 'trunk' && rules.excludedPhones?.length &&
+        !withoutExcludedPhones(companyOutgoingPhones(outboundPhones), rules.excludedPhones).length) return true;
+    const fallback = modes[rules.mode]?.fallback;
+    return Boolean(fallback && !withoutExcludedPhones([rules.defaultPhone],
+      rules.mode === 'trunk' ? [] : rules.excludedPhones).length);
   }
   const validIds = new Set(numberLists.filter(list => list.phones.length).map(list => list.id));
   if (rules.scope === 'list') return !hasValidLists(rules.numberListIds, validIds);
-  return !hasValidLists(rules.otherRegionListIds, validIds) ||
-    rules.regionRules.some(row => !row.region || !hasValidLists(row.listIds, validIds));
+  if (rules.scope === 'selected') return !rules.allowedPhones.length;
+  const byPhones = rules.regionSource === 'phones';
+  return (byPhones ? !rules.otherRegionPhones.length : !hasValidLists(rules.otherRegionListIds, validIds)) ||
+    rules.regionRules.some(row => !row.regions.length || (byPhones ? !row.phones.length : !hasValidLists(row.listIds, validIds)));
 }
 
 function hasValidLists(ids, validIds) {
   return Boolean(ids?.length && ids.every(id => validIds.has(id)));
 }
 
-function RuleSelect({label, placeholder = label, value, options, onChange, multiple, width = 340, error, required = false, ...props}) {
+export function RuleSelect({label, placeholder = label, value, options, onChange, multiple, width = 340, error, required = false, ...props}) {
   return <Select label={label} placeholder={placeholder} value={value || undefined} width={width}
     mode={multiple ? 'multiple' : undefined} search={multiple} autoSorting={false} clearable={false} required={required}
     validation={error ? 'error' : undefined} notificationText={error ? formatHint(error) : undefined}
-    onChange={onChange} {...props}>
+    onChange={value => onChange(value ?? (multiple ? [] : ''))} {...props}>
     {options.map(option => {
       const {value, label, disabled} = typeof option === 'string' ? {value: option, label: option} : option;
       return <List.Option key={value} value={value} disabled={disabled}>{label}</List.Option>;
@@ -100,44 +108,62 @@ function OutgoingListPicker({options, onEditList, value, onChange, ...props}) {
     }}>Создать новый список</DirectoryOptionCreate>}/>;
 }
 
-function RegionRows({rows, otherListIds, listOptions, attempted, onEditList, onRowsChange, onOtherListsChange}) {
+function RegionRows({rules, phones, listOptions, attempted, onEditList, onChange}) {
+  const sourceLabelId = useId();
+  const {regionRules: rows, regionSource} = rules;
+  const byPhones = regionSource === 'phones';
   const validIds = new Set(listOptions.map(option => option.value));
 
-  function listField(ids, onChange) {
-    return <OutgoingListPicker placeholder="Выберите списки" width="100%" value={ids.filter(id => validIds.has(id))}
+  function targetField(values, onChange) {
+    if (byPhones) return <RuleSelect placeholder="Выберите номера" width="100%" multiple value={values}
+      options={phones} onChange={onChange}
+      error={attempted && !values.length ? 'Выберите хотя бы один номер' : undefined}/>;
+    return <OutgoingListPicker placeholder="Выберите списки" width="100%" value={values.filter(id => validIds.has(id))}
       options={listOptions} onEditList={onEditList} onChange={onChange}
-      error={attempted && !hasValidLists(ids, validIds) ? 'Выберите хотя бы один список' : undefined}/>;
+      error={attempted && !hasValidLists(values, validIds) ? 'Выберите хотя бы один список' : undefined}/>;
   }
-  const selectedRegions = new Set(rows.map(row => row.region));
-  const hasMoreRegions = rows.length < regions.length;
+  const selectedRegions = new Set(rows.flatMap(row => row.regions));
+  const hasMoreRegions = selectedRegions.size < outgoingRegions.length && rows.every(row => row.regions.length);
+  const targetKey = byPhones ? 'phones' : 'listIds';
+  const fallbackKey = byPhones ? 'otherRegionPhones' : 'otherRegionListIds';
+  const setRows = regionRules => onChange({...rules, regionRules});
 
   function changeRow(id, patch) {
-    onRowsChange(rows.map(row => row.id === id ? {...row, ...patch} : row));
+    setRows(rows.map(row => row.id === id ? {...row, ...patch} : row));
   }
 
   return <div className="pbx-stack pbx-region-rules">
+    <div className="pbx-region-source">
+      <Typography id={sourceLabelId}>Использовать:</Typography>
+      <RadioGroup aria-labelledby={sourceLabelId} value={regionSource}
+        onChange={event => onChange({...rules, regionSource: event.target.value})}>
+        <Radio value="phones">Номера</Radio>
+        <Radio value="lists">Списки исходящих номеров</Radio>
+      </RadioGroup>
+    </div>
     {rows.map((row, index) => <div className="pbx-region-rule" key={row.id}>
-      {listField(row.listIds, listIds => changeRow(row.id, {listIds}))}
+      {targetField(row[targetKey], value => changeRow(row.id, {[targetKey]: value}))}
       <Icon className="pbx-region-arrow" component="TransferToRight20" aria-hidden="true"/>
-      <RuleSelect placeholder="Выберите регион" width="100%" value={row.region}
-        options={regions.map(region => ({value: region, label: region, disabled: region !== row.region && selectedRegions.has(region)}))}
-        error={attempted && !row.region ? 'Выберите регион' : undefined}
-        onChange={region => changeRow(row.id, {region})}/>
+      <RuleSelect placeholder="Выберите регионы" width="100%" value={row.regions} multiple
+        options={outgoingRegions.map(region => ({value: region, label: region,
+          disabled: !row.regions.includes(region) && selectedRegions.has(region)}))}
+        error={attempted && !row.regions.length ? 'Выберите хотя бы один регион' : undefined}
+        onChange={regions => changeRow(row.id, {regions})}/>
       <Button theme="secondary" type="outline" round prefix={<Icon component="Cancel20"/>}
-        onClick={() => onRowsChange(rows.filter(item => item.id !== row.id))}>
-        <span className="pbx-visually-hidden">{row.region ? 'Удалить правило для ' + row.region : 'Удалить правило ' + (index + 1)}</span>
+        onClick={() => setRows(rows.filter(item => item.id !== row.id))}>
+        <span className="pbx-visually-hidden">{'Удалить правило ' + (index + 1)}</span>
       </Button>
     </div>)}
     <div className="pbx-region-rule">
-      {listField(otherListIds, onOtherListsChange)}
+      {targetField(rules[fallbackKey], value => onChange({...rules, [fallbackKey]: value}))}
       <Icon className="pbx-region-arrow" component="TransferToRight20" aria-hidden="true"/>
-      <TextField disabled value={rows.length ? 'Остальные регионы' : 'Все регионы'} width="100%"/>
+      <TextField disabled value={rows.some(row => row.regions.length) ? 'Остальные регионы' : 'Все регионы'} width="100%"/>
       <Button theme="secondary" type="outline" round disabled prefix={<Icon component="Cancel20" disabled/>}>
         <span className="pbx-visually-hidden">Удалить правило по умолчанию</span>
       </Button>
     </div>
     <Button theme="secondary" type="outline" prefix={<Icon component="Add20"/>} disabled={!hasMoreRegions}
-      onClick={() => onRowsChange([...rows, {id: crypto.randomUUID(), region: '', listIds: []}])}>
+      onClick={() => setRows([...rows, {id: crypto.randomUUID(), regions: [], phones: [], listIds: []}])}>
       Добавить регион
     </Button>
   </div>;
@@ -146,7 +172,7 @@ function RegionRows({rows, otherListIds, listOptions, attempted, onEditList, onR
 export default function OutgoingCallRules({rules, onChange, attempted, allowTrunk, numberLists, onListsChange}) {
   const [editor, setEditor] = useState(null);
   const [saveError, setSaveError] = useState('');
-  const {mode, scope, fixedPhone, defaultPhone, regionRules, otherRegionListIds} = rules;
+  const {mode, scope, fixedPhone, defaultPhone} = rules;
   const choices = Object.entries(modes).filter(([value]) => allowTrunk || value !== 'trunk');
   const rule = modes[mode];
   const listOptions = numberLists.filter(list => list.phones.length).map(list => ({value: list.id, label: list.name}));
@@ -154,7 +180,12 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
   const selectedLists = rules.numberListIds.filter(id => validListIds.has(id));
   const showScopes = mode !== 'fixed' && mode !== 'trunk';
   const showFallback = Boolean(rule.fallback && (scope === 'all' || mode === 'trunk'));
-  const phones = [...new Set([...outboundPhones, fixedPhone, defaultPhone].filter(Boolean))];
+  const companyPhones = companyOutgoingPhones(outboundPhones);
+  const excludedPhones = rules.excludedPhones ?? [];
+  const phones = uniquePhones([...companyPhones, fixedPhone, defaultPhone,
+    ...rules.allowedPhones, ...rules.otherRegionPhones, ...rules.regionRules.flatMap(row => row.phones)]);
+  const fallbackPhones = withoutExcludedPhones(phones, mode === 'trunk' ? [] : excludedPhones);
+  const hasValidFallback = withoutExcludedPhones([defaultPhone], mode === 'trunk' ? [] : excludedPhones).length > 0;
   const field = (key, value) => onChange({...rules, [key]: value});
 
   function openListEditor(id, onCreated) {
@@ -194,6 +225,16 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
       <RuleSelect label={scopeLabels[`${mode}:${scope}`] ?? 'Какие номера можно показывать клиенту'}
         value={scope} options={scopes.map(([value, label]) => ({value, label}))}
         onChange={value => field('scope', value)}/>
+      {scope === 'all' && !!excludedPhones.length && <RuleSelect label="Исключённые номера" multiple
+        value={excludedPhones} options={uniquePhones([...companyPhones, ...excludedPhones])}
+        error={attempted && !withoutExcludedPhones(companyPhones, excludedPhones).length ? 'Оставьте хотя бы один номер' : undefined}
+        onChange={value => field('excludedPhones', value)}/>}
+      {scope === 'selected' && <>
+        <RuleSelect label="Выбранные номера" placeholder="Выберите номера" required multiple value={rules.allowedPhones}
+          options={phones} onChange={value => field('allowedPhones', value)}
+          error={attempted && !rules.allowedPhones.length ? 'Выберите хотя бы один номер' : undefined}/>
+        {rule.listHint && <Notice>{rule.listHint}</Notice>}
+      </>}
       {scope === 'list' && <>
         <OutgoingListPicker label="Списки исходящих номеров" placeholder="Выберите списки" required value={selectedLists}
           options={listOptions} onEditList={openListEditor}
@@ -202,15 +243,15 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
         {!!listOptions.length && rule.listHint && <Notice>{rule.listHint}</Notice>}
       </>}
       {scope === 'regions' && <>
-        <RegionRows rows={regionRules} otherListIds={otherRegionListIds} listOptions={listOptions} attempted={attempted} onEditList={openListEditor}
-          onRowsChange={value => field('regionRules', value)} onOtherListsChange={value => field('otherRegionListIds', value)}/>
-        {!!listOptions.length && rule.regionalHint && <Notice>{rule.regionalHint}</Notice>}
+        <RegionRows rules={rules} phones={phones} listOptions={listOptions} attempted={attempted}
+          onEditList={openListEditor} onChange={onChange}/>
+        {rule.regionalHint && <Notice>{rule.regionalHint}</Notice>}
       </>}
     </>}
     {showFallback && <>
       <Typography>{formatHint(rule.fallback)}</Typography>
-      <RuleSelect label={rule.fallbackLabel ?? 'Номер по умолчанию'} value={defaultPhone} options={phones}
-        error={attempted && !defaultPhone ? 'Выберите номер' : undefined} onChange={value => field('defaultPhone', value)}/>
+      <RuleSelect label={rule.fallbackLabel ?? 'Номер по умолчанию'} value={hasValidFallback ? defaultPhone : ''} options={fallbackPhones}
+        error={attempted && !hasValidFallback ? 'Выберите номер' : undefined} onChange={value => field('defaultPhone', value)}/>
     </>}
     {editor && <NumberListForm modal initial={editor.initial} directory={editor.directory}
       onCancel={() => setEditor(null)} onSave={saveList} saveError={saveError}/>}

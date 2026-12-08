@@ -9,6 +9,7 @@ import ExternalEmployees from './external-employees.jsx';
 import ExternalPbx from './external-pbx.jsx';
 import OutgoingNumberLists from './outgoing-number-lists.jsx';
 import VirtualPbxNumbers from './virtual-pbx-numbers.jsx';
+import SipNumbers from './sip-numbers.jsx';
 import VirtualPbxConnect from './virtual-pbx-connect.jsx';
 import SimpleScenarioPage from './simple-call-scenario.jsx';
 import ScenarioTypeModal from './scenario-type-modal.jsx';
@@ -499,8 +500,8 @@ export function mountIncomingScenarioList(container) {
 
 const root = document.getElementById('root');
 if (root) {
- const Page = {employees: ExternalEmployees, 'external-pbx': ExternalPbx, 'outgoing-number-lists': OutgoingNumberLists, 'virtual-pbx-numbers': VirtualPbxNumbers, 'virtual-pbx-connect': VirtualPbxConnect, 'simple-call-scenario': SimpleScenarioPage}[root.dataset.prototypePage] ?? App;
- createRoot(root).render(<ConfigProvider locale="ru" theme="comagic">
+ const Page = {employees: ExternalEmployees, 'external-pbx': ExternalPbx, 'outgoing-number-lists': OutgoingNumberLists, 'virtual-pbx-numbers': VirtualPbxNumbers, 'sip-numbers': SipNumbers, 'virtual-pbx-connect': VirtualPbxConnect, 'simple-call-scenario': SimpleScenarioPage}[root.dataset.prototypePage] ?? App;
+ createRoot(root).render(Page === OutgoingNumberLists ? <Page/> : <ConfigProvider locale="ru" theme="comagic">
   <Page/>
  </ConfigProvider>);
 }

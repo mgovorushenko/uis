@@ -12,12 +12,12 @@ const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
 const addIcon = <Icon component="Add20"/>;
 const downloadLabel = 'Скачать список отделов с сотрудниками и их номерами';
 
-export function DirectoryRowActions({name, onEdit, onDelete}) {
+export function DirectoryRowActions({name, onEdit, onDelete, t = String}) {
   return <div className="department-row-actions">
-    {onEdit && <button type="button" className="department-table-action" title="Редактировать" aria-label={`Редактировать ${name}`} onClick={onEdit}>
+    {onEdit && <button type="button" className="department-table-action" title={t('Редактировать')} aria-label={`${t('Редактировать')} ${name}`} onClick={onEdit}>
       <Icon component="Settings20"/>
     </button>}
-    <button type="button" className="department-table-action" title="Удалить" aria-label={`Удалить ${name}`} onClick={onDelete}>
+    <button type="button" className="department-table-action" title={t('Удалить')} aria-label={`${t('Удалить')} ${name}`} onClick={onDelete}>
       <Icon component="Delete20"/>
     </button>
   </div>;
@@ -70,7 +70,7 @@ export function DirectoryFilterButton({id, open, active = false, onClick}) {
   </Button>;
 }
 
-export function directorySelectionColumn(rows, selected, setSelected) {
+export function directorySelectionColumn(rows, selected, setSelected, getName = row => row.name, t = String) {
   function toggleSelection(ids, checked) {
     const changed = new Set(ids);
     setSelected(current => checked ? [...new Set([...current, ...ids])] : current.filter(id => !changed.has(id)));
@@ -82,10 +82,10 @@ export function directorySelectionColumn(rows, selected, setSelected) {
       key: 'selection', width: 44, align: 'center',
       title: <Checkbox checked={visibleIds.length > 0 && checkedCount === visibleIds.length} disabled={!visibleIds.length}
         indeterminate={checkedCount > 0 && checkedCount < visibleIds.length}
-        label={<span><span className="department-visually-hidden">Выбрать все записи на странице</span></span>}
+        label={<span><span className="department-visually-hidden">{t('Выбрать все записи на странице')}</span></span>}
         onChange={event => toggleSelection(visibleIds, event.target.checked)}/>,
       render: (_, row) => <Checkbox checked={selected.includes(row.id)}
-        label={<span><span className="department-visually-hidden">{`Выбрать ${row.name}`}</span></span>}
+        label={<span><span className="department-visually-hidden">{`${t('Выбрать')} ${getName(row)}`}</span></span>}
         onChange={event => toggleSelection([row.id], event.target.checked)}/>,
   };
 }
@@ -102,34 +102,52 @@ export function DirectoryOptionCreate({children, onClick}) {
   </button>;
 }
 
-export function DirectoryBulkBar({count, children}) {
+export function DirectoryBulkBar({count, children, fixedHeader = false, t = String}) {
   const anchor = useRef(null);
   const [placement, setPlacement] = useState(null);
   useLayoutEffect(() => {
-    const header = anchor.current.parentElement.querySelector('.cmgui-table-header-container');
+    const host = anchor.current.parentElement;
+    const header = host.querySelector('.cmgui-table-header-container');
     const [checkbox, ...covered] = header?.querySelectorAll('thead tr:first-child > th') ?? [];
     if (!checkbox) return;
 
-    const measure = () => setPlacement({header, offset: checkbox.getBoundingClientRect().width});
+    const measure = () => {
+      const checkboxWidth = checkbox.getBoundingClientRect().width;
+      if (!fixedHeader) {
+        setPlacement({target: header, style: {insetInlineStart: checkboxWidth}});
+        return;
+      }
+      const bounds = header.getBoundingClientRect();
+      const container = host.getBoundingClientRect();
+      setPlacement({target: host, style: {
+        insetInlineStart: bounds.left - container.left + checkboxWidth - host.clientLeft,
+        insetBlockStart: bounds.top - container.top - host.clientTop,
+        insetBlockEnd: 'auto', height: bounds.height,
+      }});
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(checkbox);
+    if (fixedHeader) {
+      observer.observe(header);
+      observer.observe(host);
+    }
     const interactive = covered.filter(cell => !cell.inert);
     for (const cell of interactive) cell.inert = true;
     return () => {
       observer.disconnect();
       for (const cell of interactive) cell.inert = false;
     };
-  }, []);
+  }, [fixedHeader]);
 
   return <>
     <span hidden ref={anchor}/>
     {placement && createPortal(
-      <div className="directory-bulk-bar" role="group" aria-label="Действия с выбранными"
-        style={{insetInlineStart: placement.offset}}>
-        <span>Выбрано: {count}</span>
+      <div className="directory-bulk-bar" role="group" aria-label={t('Действия с выбранными')}
+        style={placement.style}>
+        <span>{t('Выбрано')}: {count}</span>
         <div className="directory-bulk-buttons">{children}</div>
-      </div>, placement.header)}
+      </div>, placement.target)}
   </>;
 }
 

@@ -6,7 +6,7 @@
     ['Отделы и группы', 'departments/'],
     ['Каналы коммуникаций', [
       ['Номера виртуальной АТС', 'virtual-pbx-numbers/'],
-      ['SIP-номера'],
+      ['SIP-номера', 'sip-numbers/'],
       ['SIM-карты'],
       ['Внешние АТС', 'external-pbx/'],
       ['Каналы чатов и заявок'],
@@ -127,18 +127,33 @@
   }
 
   class PrototypeRail extends HTMLElement {
+    static get observedAttributes() { return ['brand']; }
+
+    attributeChangedCallback() {
+      const logo = this.querySelector('[data-outgoing-environment]');
+      if (!logo) return;
+      const octella = this.getAttribute('brand') === 'octella';
+      const title = octella ? 'Octella · Switch to UIS' : 'UIS · Переключить на Octella';
+      logo.setAttribute('aria-label', title);
+      logo.title = title;
+      logo.innerHTML = icon(octella ? 'logo-uis-rolands_32' : 'logo-uis_32', 32);
+    }
+
     connectedCallback() {
       if (this.firstElementChild) return;
       this.innerHTML = `
         <aside class="prototype-rail" aria-label="Основная навигация">
           <div class="prototype-rail-stack">
-            <a class="prototype-rail-logo" href="${base}" aria-label="UIS">${icon('logo-uis_32', 32)}</a>
+            ${this.hasAttribute('brand')
+              ? '<button class="prototype-rail-logo" type="button" data-outgoing-environment></button>'
+              : `<a class="prototype-rail-logo" href="${base}" aria-label="UIS">${icon('logo-uis_32', 32)}</a>`}
             <button class="prototype-rail-search" type="button" aria-label="Поиск разделов" title="Поиск разделов"
               data-prototype-menu-toggle aria-controls="prototypeSettingsMenu" aria-expanded="false">${icon('search_16', 16)}</button>
             ${railTop.map(railButton).join('')}
           </div>
           <div class="prototype-rail-stack">${railBottom.map(railButton).join('')}</div>
         </aside>`;
+      this.attributeChangedCallback();
     }
   }
   customElements.define('prototype-rail', PrototypeRail);

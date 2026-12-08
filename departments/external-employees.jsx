@@ -6,6 +6,7 @@ import {externalDirectoryReferences} from './external-directory-references.js';
 import {PbxStatus} from './external-directory-controls.jsx';
 import {DirectoryFilterButton, ListSelect, UsageLinks} from './department-list.jsx';
 import {outgoingListDirectory} from './outgoing-number-lists-data.js';
+import {sipDemoEmployees} from './sip-numbers-demo.js';
 import './external-employees.css';
 
 const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
@@ -39,7 +40,7 @@ export default function ExternalEmployees() {
   const employeeId = params.get('employee');
   const [employees] = useState(() => externalPbxEmployees());
   const [companyEmployee] = useState(() => employeeId
-    ? outgoingListDirectory().companyEmployees.find(row => row.id === employeeId) : null);
+    ? [...outgoingListDirectory().companyEmployees, ...sipDemoEmployees].find(row => row.id === employeeId) : null);
   const [query, setQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [pbxNames, setPbxNames] = useState([]);
