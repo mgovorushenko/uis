@@ -10,7 +10,11 @@ await build({
   minify: true,
   jsx: "automatic",
   target: "es2022",
-  define: { global: "globalThis", "process.env.NODE_ENV": '"production"' },
+  define: {
+    global: "globalThis",
+    "process.env.NODE_ENV": '"production"',
+    "process.env.DRAGGABLE_DEBUG": "false",
+  },
   loader: { ".woff": "file", ".woff2": "file", ".ttf": "file", ".eot": "file", ".svg": "file", ".png": "file" },
   assetNames: "assets/[name]-[hash]",
   chunkNames: "chunks/[name]-[hash]",

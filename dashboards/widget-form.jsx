@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Checkbox, Icon, List, Modal, Select, Switch } from "@comagic/ui";
+import { Button, Checkbox, Counter, Icon, List, Modal, Select, Switch, Tab, Tabs } from "@comagic/ui";
 import { useFormContext, useWatch } from "react-hook-form";
 import { TypeControl } from "@comagic/reports/lib/components/dashboard/widget-modal/widget-form/components/TypeControl.js";
 import { DateTimeDimensions } from "@comagic/reports/lib/components/dashboard/widget-modal/widget-form/components/DateTimeDimensions.js";
+import { ColorControlForm } from "@comagic/reports/lib/components/dashboard/widget-modal/widget-form/components/ColorControl.js";
+import { getIsBarLayoutChartType, getIsHorizontalChartType, getIsStackedChartType } from "@comagic/reports/lib/utils/widgetChartTypes.js";
+import { SORT_ORDER_ICONS } from "@comagic/reports/lib/components/dashboard/widget-panel/constants.js";
+import { useWidgetSortOrderTextMap } from "@comagic/reports/lib/components/dashboard/widget-panel/hooks/useWidgetSortOrderTextMap.js";
+import { StackedColumnsFields } from "@comagic/reports/lib/components/dashboard/widget-modal/widget-form/components/stacked-columns-fields/index.js";
+import { collapseStackedBarColumns, isStackedBarDataTypeCompatible, padStackedBarColumns, STACKED_BAR_MIN_COLUMNS, STACKED_BAR_MAX_COLUMNS } from "@comagic/reports/lib/components/dashboard/widget-modal/widget-form/components/stacked-columns-fields/stackedBarColumns.js";
 import { WidgetCreateForm, WidgetEditForm } from "@comagic/reports/lib/components/dashboard/widget-modal/widget-form/index.js";
 import { SimpleWidgetForm } from "@comagic/reports/lib/components/dashboard/widget-modal/widget-form/SimpleWidgetForm.js";
 import { getProcessedWidget } from "@comagic/reports/lib/components/dashboard/widget-modal/utils/processWidgets.js";
 import { WidgetFactory } from "@comagic/reports/lib/components/dashboard/widget-factory/index.js";
-import { FormCounter } from "@comagic/reports/lib/components/form/counter/index.js";
+import { FormInput } from "@comagic/reports/lib/components/form/input/index.js";
 import { FormSelect } from "@comagic/reports/lib/components/form/select/index.js";
 import { useDashboard } from "@comagic/reports/lib/components/dashboard/useDashboard.js";
 import { useGetReportTypes } from "@comagic/reports/lib/hooks/useGetReportTypes.js";
@@ -16,10 +22,10 @@ import { useGetReportDimensionsTree } from "@comagic/reports/lib/hooks/useGetRep
 import { useGetReportState } from "@comagic/reports/lib/hooks/useGetReportState/index.js";
 import { useReportContext } from "@comagic/reports/lib/providers/report-core-provider/ReportContext.js";
 import { useSystemContext } from "@comagic/reports/lib/providers/system-provider/SystemProvider.js";
-import { getIsWidgetColumnAvailable } from "@comagic/reports/lib/utils/widgetPanelState.js";
+import { DEFAULT_WIDGET_SORT_ORDER, getIsWidgetColumnAvailable } from "@comagic/reports/lib/utils/widgetPanelState.js";
 import { getIsSecondColumnModeWidgetType } from "@comagic/reports/lib/components/dashboard/compare-mode.js";
 import { arrayToTree } from "@comagic/reports/lib/utils/arrayToTree.js";
-import { Help, HelpRow, selectTree } from "./widget-fields.jsx";
+import { Help, HelpRow, metricOrdinals, selectTree } from "./widget-fields.jsx";
 import { WidgetFilters } from "./widget-filters.jsx";
 
 function EditableTitle({ title, onChange }) {
@@ -52,6 +58,39 @@ function EditableTitle({ title, onChange }) {
 
 const blankMetric = () => ({ id: "", name: "" });
 const fieldChange = { shouldDirty: true, shouldValidate: true };
+
+function SortTabs({ order, disabled, onChange }) {
+  const labels = useWidgetSortOrderTextMap();
+  const options = [DEFAULT_WIDGET_SORT_ORDER, "asc", "none"];
+  const current = Math.max(0, options.indexOf(order));
+  return (
+    <div className="widget-designer-sort" role="group" aria-label="Сортировка показателя">
+      <Tabs current={current} disabled={disabled} onChange={(index) => onChange(options[index])}
+        autoWidth contentPadding={false} testId="reports-dashboard-widget-sort-order">
+        {options.map((key) => (
+          <Tab key={key} ariaLabel={labels.get(key)} icon={<Icon component={SORT_ORDER_ICONS[key]} />} />
+        ))}
+      </Tabs>
+    </div>
+  );
+}
+
+const funnelOrientations = [
+  { mode: "vertical", title: "Вертикальная" },
+  { mode: "horizontal", title: "Горизонтальная" },
+];
+
+function FunnelOrientationTabs({ mode, onChange }) {
+  return (
+    <div className="widget-designer-funnel-orientation" role="group" aria-label="Ориентация воронки">
+      <Tabs current={mode === "horizontal" ? 1 : 0} onChange={(index) => onChange(funnelOrientations[index].mode)}
+        autoWidth contentPadding={false} testId="reports-dashboard-funnel-orientation">
+        {funnelOrientations.map(({ mode, title }) => <Tab key={mode} title={title} ariaLabel={title} />)}
+      </Tabs>
+    </div>
+  );
+}
+
 const legendTypes = new Set(["line", "bar", "stackedBar", "horizontalBar", "horizontalStackedBar", "pie"]);
 const titles = {
   line: "Новый график",
@@ -69,114 +108,199 @@ const titles = {
   treemap: "Новая древовидная карта",
 };
 
+const previewFieldList = new Intl.ListFormat("ru");
+
 function getPreviewPrompt(values, isSimple, needsBothMetrics) {
   const { chartType, report_type, reportConfig, description, dimension, secondDimension, columns } = values;
   if (isSimple) return chartType === "textArea" && !description?.trim() ? "Введите текст" : "Заполните обязательные поля";
-  if (!report_type) return "Выберите источник данных";
-  if (needsBothMetrics) return "Выберите оба показателя";
-  if (!columns?.length || columns.some(({ id }) => !id)) {
-    return chartType === "funnel" ? "Выберите показатели для этапов"
-      : columns?.length > 1 ? "Выберите показатели" : "Выберите показатель";
+  const missing = [];
+  if (chartType === "table" && !reportConfig) missing.push("тип отчёта");
+  if (!report_type) missing.push("источник данных");
+  if (needsBothMetrics) {
+    const hasFirst = Boolean(columns?.[0]?.id);
+    const hasSecond = Boolean(columns?.[1]?.id);
+    if (!hasFirst && !hasSecond) missing.push("оба показателя");
+    else if (chartType === "treemap") missing.push(hasFirst ? "показатель для цвета секций" : "показатель для размера секций");
+    else missing.push(hasFirst ? "второй показатель" : "показатель");
+  } else if (!columns?.length || columns.some(({ id }) => !id)) {
+    const missingIndexes = (columns ?? [blankMetric()]).flatMap(({ id }, index) => id ? [] : [index]);
+    const onlyMissing = missingIndexes.length === 1 ? missingIndexes[0] : undefined;
+    missing.push(chartType === "table" ? "столбцы"
+      : chartType === "funnel" ? (onlyMissing === undefined ? "показатели для этапов" : `показатель для этапа ${onlyMissing + 1}`)
+      : onlyMissing === undefined && columns?.length > 1 ? "показатели"
+      : onlyMissing > 0 && metricOrdinals[onlyMissing] ? `${metricOrdinals[onlyMissing].toLocaleLowerCase("ru")} показатель`
+      : "показатель");
   }
-  if (!dimension && !["line", "label", "funnel"].includes(chartType) && !(chartType === "table" && reportConfig === "flat")) {
-    return chartType === "table" ? "Выберите вложенность" : chartType === "heatmap" ? "Выберите группировку по столбцам" : "Выберите группировку";
+  if (chartType === "heatmap") {
+    if (!dimension && !secondDimension) missing.push("поля для столбцов и строк");
+    else if (!dimension) missing.push("поле для столбцов");
+    else if (!secondDimension) missing.push("поле для строк");
+  } else if (!dimension && !["line", "label", "funnel"].includes(chartType) && !(chartType === "table" && reportConfig === "flat")) {
+    missing.push("группировку");
   }
-  if (chartType === "heatmap" && !secondDimension) return "Выберите группировку по строкам";
-  return "Заполните обязательные поля";
+  if (chartType === "line" && !values.datetime_dimension) missing.push("детализацию");
+  return missing.length ? `Выберите ${previewFieldList.format(missing)}` : "Заполните обязательные поля";
 }
 
 function MetricSelect({ label, index, columns, tree, loading, onChange }) {
+  const { formState: { errors, isSubmitted } } = useFormContext();
   return <Select label={label} placeholder={index === 0 ? "Выберите показатель" : "Выберите второй показатель"}
     required value={columns[index]?.id ? [columns[index].id] : []}
+    validation={isSubmitted && errors.columns?.[index] ? "error" : undefined}
     onChange={(selection) => onChange(index, Array.isArray(selection) ? selection[0] : selection)}
     isLoading={loading} searchPopup={{ label: "" }} treeProps={{ checkable: false, treeData: tree }}
     testId={`reports-dashboard-widget-column-${index}`} />;
 }
 
-function LineFields({ values, columnData, currentWidget }) {
-  const { getValues, setValue } = useFormContext();
+function SeriesFields({ values, columnData, currentWidget }) {
+  const { getValues, setValue, trigger, formState: { errors, isSubmitted } } = useFormContext();
   const { aggregated } = useGetReportTypes();
   const { dimensionsTree, dimensionsGroups, isLoading } = useGetReportDimensionsTree(values.report_type);
   const columns = values.columns ?? [];
-  const tree = arrayToTree(columnData.columns_groups ?? [], (columnData.columns ?? []).filter((column) => getIsWidgetColumnAvailable("line", column)), "id", "parent_group_id", "group_id");
+  const isLine = values.chartType === "line";
+  const isBarChart = getIsBarLayoutChartType(values.chartType);
+  const isStacked = getIsStackedChartType(values.chartType);
+  const isHorizontal = getIsHorizontalChartType(values.chartType);
+  const secondLabel = isBarChart ? "Второй столбец" : "Второй показатель";
+  const available = (columnData.columns ?? []).filter((column) => getIsWidgetColumnAvailable(values.chartType, column));
+  const tree = arrayToTree(columnData.columns_groups ?? [], available, "id", "parent_group_id", "group_id");
+  const dataType = (id) => columnData.columnsTreeDataHash[id]?.data_type;
   const dimensionOptions = arrayToTree(dimensionsGroups, dimensionsTree, "id", "parent_group_id", "group_id");
+
+  function updateFields(changes) {
+    for (const [name, value] of Object.entries(changes)) {
+      setValue(name, value, { shouldDirty: true });
+    }
+    void trigger();
+  }
 
   function updateMetric(index, id) {
     const next = [...getValues("columns")];
     next[index] = id ? { id, name: id } : blankMetric();
-    setValue("columns", next, fieldChange);
+    updateFields({ columns: next });
   }
 
   function changeSource() {
-    setValue("columns", values.secondColumnControl ? [blankMetric(), blankMetric()] : [blankMetric()], fieldChange);
-    setValue("dimension", "", fieldChange);
-    setValue("filters", [], fieldChange);
+    const count = isStacked ? columns.length : values.secondColumnControl ? 2 : 1;
+    updateFields({ columns: Array.from({ length: count }, blankMetric), dimension: "", filters: [] });
   }
 
   function toggleSecond(checked) {
-    setValue("secondColumnControl", checked, fieldChange);
-    setValue("columns", checked ? [columns[0] ?? blankMetric(), blankMetric()] : [columns[0] ?? blankMetric()], fieldChange);
+    const primary = columns[0] ?? blankMetric();
+    updateFields({
+      secondColumnControl: checked,
+      columns: checked ? [primary, blankMetric()] : [primary],
+      ...(checked && !isLine ? { sortOrder: DEFAULT_WIDGET_SORT_ORDER } : {}),
+    });
+  }
+
+  function toggleStacking(checked) {
+    const selected = getValues("columns");
+    const compatible = selected.filter((column, index) =>
+      index === 0 || (column.id && isStackedBarDataTypeCompatible(dataType(column.id), dataType(selected[0]?.id))));
+    const nextType = isHorizontal
+      ? (checked ? "horizontalStackedBar" : "horizontalBar")
+      : (checked ? "stackedBar" : "bar");
+    updateFields({
+      secondColumnControl: false,
+      chartType: nextType,
+      columns: checked ? padStackedBarColumns(compatible) : collapseStackedBarColumns(selected),
+    });
+  }
+
+  function changeMetricCount(count) {
+    const selected = getValues("columns");
+    const next = Array.from({ length: count }, (_, index) => selected[index] ?? blankMetric());
+    updateFields({ columns: next });
   }
 
   return (
     <>
+      {isBarChart && (
+        <div className="widget-designer-second">
+          <Switch checked={isStacked} onChange={toggleStacking}>Диаграмма с накоплением</Switch>
+        </div>
+      )}
+      {isStacked && !isHorizontal && (
+        <div className="widget-designer-limit" role="group" aria-label="Количество показателей">
+          <span>Количество показателей</span>
+          <Counter value={columns.length} min={STACKED_BAR_MIN_COLUMNS} max={STACKED_BAR_MAX_COLUMNS}
+            onChange={changeMetricCount} testId="reports-dashboard-widget-metric-count" />
+        </div>
+      )}
       <HelpRow field="source" label="Источник данных">
         <FormSelect name="report_type" label="Источник данных" placeholder="Выберите источник данных" required onChange={changeSource}>
           {aggregated.map(({ id, name }) => <List.Option key={id} value={id}>{name}</List.Option>)}
         </FormSelect>
       </HelpRow>
-      <HelpRow field="metric" label="Показатель">
-        <MetricSelect label="Показатель" index={0} columns={columns} tree={selectTree(tree, columns[1]?.id)} loading={columnData.isLoading} onChange={updateMetric} />
-      </HelpRow>
-      <HelpRow field="group" label="Группировать по">
+      {isStacked ? (
+        <StackedColumnsFields columnsTreeView={tree} isLoading={columnData.isLoading} counterManaged={!isHorizontal} />
+      ) : (
+        <HelpRow field="metric" label="Показатель">
+          <MetricSelect label="Показатель" index={0} columns={columns} tree={selectTree(tree, columns[1]?.id)} loading={columnData.isLoading} onChange={updateMetric} />
+        </HelpRow>
+      )}
+      <HelpRow field={isLine ? "group" : "chartGroup"} label="Группировать по">
         <Select label="Группировать по" placeholder="Выберите группировку"
+          required={!isLine} unstable_popupFloating={!isLine}
+          validation={isSubmitted && errors.dimension ? "error" : undefined}
           value={values.dimension ? [values.dimension] : []}
-          onChange={(selection) => setValue("dimension", selection?.[0] ?? "", fieldChange)}
+          onChange={(selection) => updateFields({ dimension: selection?.[0] ?? "" })}
           isLoading={isLoading} clearable searchPopup={{ label: "" }}
-          treeProps={{ checkable: false, treeData: selectTree(dimensionOptions) }}
+          treeProps={{ checkable: false, treeData: selectTree(dimensionOptions, undefined, true) }}
           testId="reports-dashboard-widget-dimension" />
       </HelpRow>
       {values.dimension && (
         <div className="widget-designer-limit">
           <span>Максимум групп</span><Help field="limit" label="Максимум групп" />
-          <FormCounter name="limit" min={1} max={50} testId="reports-dashboard-widget-limit" />
+          <Counter value={values.limit} min={1} max={50} onChange={(limit) => updateFields({ limit })}
+            testId="reports-dashboard-widget-limit" />
         </div>
       )}
-      <div className="widget-designer-second">
-        <Switch name="secondColumnControl" checked={Boolean(values.secondColumnControl)}
-          disabled={Boolean(currentWidget?.displayParams?.compareModeEnabled)} onChange={toggleSecond}>
-          Второй показатель
-        </Switch>
-        <Help field="second" label="Второй показатель" />
-      </div>
-      {values.secondColumnControl && (
-        <HelpRow field="metric" label="Выбор второго показателя">
+      {!isStacked && (
+        <div className="widget-designer-second">
+          <Switch name="secondColumnControl" checked={Boolean(values.secondColumnControl)}
+            disabled={Boolean(currentWidget?.displayParams?.compareModeEnabled)} onChange={toggleSecond}>
+            {secondLabel}
+          </Switch>
+          <Help field={isLine ? "second" : "chartSecond"} label={secondLabel} />
+        </div>
+      )}
+      {!isStacked && values.secondColumnControl && (
+        <div className="widget-help-row">
           <MetricSelect label="Второй показатель" index={1} columns={columns} tree={selectTree(tree, columns[0]?.id)} loading={columnData.isLoading} onChange={updateMetric} />
-        </HelpRow>
+        </div>
       )}
     </>
   );
 }
 
 export function WidgetModalContent({ currentWidget, isCreateMode }) {
-  const { control, getValues, setValue, handleSubmit, formState: { isValid } } = useFormContext();
+  const { control, getValues, setValue, trigger, handleSubmit, formState: { isValid } } = useFormContext();
   const values = useWatch({ control });
   const { reportId } = useReportContext();
   const { setWidgetModalParams } = useSystemContext();
   const { handleAddWidget, handleUpdateWidget } = useDashboard();
   const { shadowReportState } = useGetReportState(reportId);
   const columnData = useGetReportColumnsTreeData(values.report_type);
-  const [customTitle, setCustomTitle] = useState(() => currentWidget?.displayParams?.customTitle
-    ?? (currentWidget && currentWidget.displayParams.autoTitle !== true ? currentWidget.displayParams.widgetName : ""));
+  const [customTitle, setCustomTitle] = useState(() => currentWidget?.chartType === "divider" ? ""
+    : currentWidget?.displayParams?.customTitle
+      ?? (currentWidget && currentWidget.displayParams.autoTitle !== true ? currentWidget.displayParams.widgetName : ""));
   const [showLegend, setShowLegend] = useState(() => currentWidget?.displayParams?.showLegend !== false);
   const metricId = values.columns?.[0]?.id;
   const metricName = columnData.columnsTreeDataHash[metricId]?.name;
   const chartType = values.chartType;
   const isLine = chartType === "line";
-  const isSimple = ["divider", "textArea"].includes(chartType);
-  const hasLegend = legendTypes.has(chartType) || (chartType === "funnel" && values.mode === "vertical");
+  const isFunnel = chartType === "funnel";
+  const isBarChart = getIsBarLayoutChartType(chartType);
+  const usesSeriesFields = isLine || isBarChart || chartType === "pie";
+  const showSort = chartType === "bar";
+  const isDivider = chartType === "divider";
+  const isSimple = isDivider || chartType === "textArea";
+  const showPreviewColor = isSimple || ["horizontalBar", "heatmap", "treemap"].includes(chartType);
+  const hasLegend = legendTypes.has(chartType) || (isFunnel && values.mode === "vertical");
   const automaticTitle = (!isSimple && metricName) || titles[chartType] || "Новый виджет";
-  const title = customTitle || automaticTitle;
+  const title = isDivider ? automaticTitle : customTitle || automaticTitle;
   const hasTwoMetricFields = chartType === "treemap" || (getIsSecondColumnModeWidgetType(chartType) && values.secondColumnControl);
   const needsBothMetrics = hasTwoMetricFields && (!metricId || !values.columns?.[1]?.id);
   const canPreview = isValid && (isSimple || (Boolean(metricId) && !needsBothMetrics));
@@ -198,16 +322,21 @@ export function WidgetModalContent({ currentWidget, isCreateMode }) {
   useEffect(() => window.unsavedChanges.guardNavigation(dirty));
 
   useEffect(() => {
-    if (getValues("widgetName") !== title) setValue("widgetName", title, { shouldValidate: true });
-  }, [getValues, setValue, title]);
+    if (getValues("widgetName") === title) return;
+    setValue("widgetName", title);
+    void trigger();
+  }, [getValues, setValue, title, trigger]);
 
   function process(formValues) {
+    const dividerText = formValues.dividerText?.trim() ?? "";
     const widget = getProcessedWidget({
-      formValues: { ...formValues, widgetName: title },
+      formValues: isDivider
+        ? { ...formValues, widgetName: dividerText, mode: dividerText ? "title" : "divider" }
+        : { ...formValues, widgetName: title },
       currentWidget,
       dataType: columnData.columnsTreeDataHash[formValues.columns?.[0]?.id]?.data_type,
     });
-    Object.assign(widget.displayParams, { customTitle, autoTitle: !customTitle });
+    if (!isDivider) Object.assign(widget.displayParams, { customTitle, autoTitle: !customTitle });
     if (hasLegend) widget.displayParams.showLegend = showLegend;
     return widget;
   }
@@ -223,41 +352,55 @@ export function WidgetModalContent({ currentWidget, isCreateMode }) {
   return (
     <Modal visible width={974} className="widget-designer-modal" mainClassname="widget-designer-modal-main"
       maskClosable={false} onCancel={requestClose} footer={null}
-      title={<EditableTitle title={title} onChange={setCustomTitle} />}>
+      title={isDivider ? title : <EditableTitle title={title} onChange={setCustomTitle} />}>
       <div className="widget-designer-body">
         <div className="widget-designer-fields">
           <HelpRow field="type" label="Тип виджета"><TypeControl /></HelpRow>
-          {isLine ? <LineFields values={values} columnData={columnData} currentWidget={currentWidget} /> : (
+          {usesSeriesFields ? <SeriesFields values={values} columnData={columnData} currentWidget={currentWidget} /> : (
             <div className="widget-designer-original-fields">
-              {isSimple ? <SimpleWidgetForm /> : <OtherForm isCompareModeEnabled={currentWidget?.displayParams?.compareModeEnabled} />}
+              {isDivider ? <div className="widget-help-row">
+                <FormInput name="dividerText" label="Текст" placeholder="Введите текст" maxLength={120} />
+              </div>
+                : isSimple ? <SimpleWidgetForm /> : <OtherForm isCompareModeEnabled={currentWidget?.displayParams?.compareModeEnabled} />}
             </div>
           )}
           {!isSimple && <WidgetFilters key={values.report_type} reportType={values.report_type} />}
         </div>
-        <section className={`widget-designer-preview${canPreview ? " has-widget" : ""}`} aria-label="Предпросмотр">
-          {canPreview ? (
-            <>
+        <section className={`widget-designer-preview${canPreview ? " has-widget" : ""}${isSimple ? " widget-designer-text-preview" : ""}`} aria-label="Предпросмотр">
+          {canPreview && (isFunnel || hasLegend || showPreviewColor) && (
+            <div className="widget-designer-preview-toolbar">
               {hasLegend && (
-                <div className="widget-designer-preview-toolbar">
-                  <div className="widget-designer-visibility">
-                    <Checkbox checked={showLegend} label="Легенда" onChange={() => setShowLegend((current) => !current)} />
-                  </div>
-                  {isLine && <div className="widget-designer-detail"><DateTimeDimensions /></div>}
+                <div className="widget-designer-visibility">
+                  <Checkbox checked={showLegend} label="Легенда" onChange={() => setShowLegend((current) => !current)} />
                 </div>
               )}
-              <div className="widget-designer-chart" data-chart-type={chartType} data-mode={values.mode}>
+              {isFunnel && <FunnelOrientationTabs mode={values.mode} onChange={(mode) => setValue("mode", mode, fieldChange)} />}
+              {isLine && <div className="widget-designer-detail"><DateTimeDimensions /></div>}
+              {showPreviewColor && (
+                <div className="widget-designer-visibility widget-designer-preview-color">
+                  <ColorControlForm name="color" label={chartType === "horizontalBar" ? "Цвет" : undefined} placement="bottomRight" />
+                </div>
+              )}
+              {showSort && (
+                <SortTabs order={values.sortOrder} disabled={values.secondColumnControl}
+                  onChange={(order) => setValue("sortOrder", order, fieldChange)} />
+              )}
+            </div>
+          )}
+          {canPreview ? (
+              <div className="widget-designer-chart" data-chart-type={chartType}
+                data-mode={isDivider ? (values.dividerText?.trim() ? "title" : "divider") : values.mode}>
                 <WidgetFactory key={values.chartType} id={`widget-show-panel-${values.id}`} widget={process(values)}
                   dateFrom={shadowReportState.date_from} dateTill={shadowReportState.date_till} goal_ids={shadowReportState.goal_ids}
                   draggable={false} isForm />
               </div>
-            </>
           ) : (
             <p role="status">{getPreviewPrompt(values, isSimple, needsBothMetrics)}</p>
           )}
         </section>
       </div>
       <div className="widget-designer-footer">
-        <Button size="small" onClick={submit} disabled={!canPreview}>{isCreateMode ? "Создать" : "Сохранить"}</Button>
+        <Button size="small" onClick={submit} disabled={!isCreateMode && !canPreview}>{isCreateMode ? "Создать" : "Сохранить"}</Button>
         <Button size="small" theme="secondary" type="outline" onClick={requestClose}>Отменить</Button>
       </div>
     </Modal>

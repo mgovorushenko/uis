@@ -11,14 +11,15 @@ const help = {
   group: "Разделите данные на группы, например по сайту. Для каждой группы на графике появится своя линия.",
   limit: "Сколько групп можно показать на графике одновременно",
   chartGroup: "Разделите данные на группы, например по сайту",
+  heatmapColumns: "Выберите, по чему сгруппировать данные в столбцах",
+  heatmapRows: "Выберите, по чему сгруппировать данные в строках",
   tableGroup: "Выберите, по чему объединить строки таблицы",
+  tableColumns: "Выберите данные для столбцов. Чтобы изменить порядок, перетащите столбцы.",
   reportConfig: "Сводный отчёт группирует данные, детальный показывает отдельные записи",
-  order: "Задайте, в каком порядке вывести группы по значению показателя",
   chartSecond: "Сравните два показателя в одном виджете",
-  stage: "Выберите показатель для этого этапа воронки",
+  funnelStage: "Выберите показатель для каждого этапа. Расположите этапы в порядке прохождения воронки.",
   tileSize: "Значение определяет размер каждой секции карты",
   tileColor: "Значение определяет цвет каждой секции карты",
-  text: "Текст, который будет виден на дашборде",
   second: "Сравните два показателя на одном графике. У второго показателя будет своя шкала.",
 };
 
@@ -43,10 +44,11 @@ export function HelpRow({ field, label, children }) {
   return <div className="widget-help-row">{children}<Help field={field} label={label} /></div>;
 }
 
-export function selectTree(nodes, excluded) {
+export function selectTree(nodes, excluded, flat = false) {
   return nodes.flatMap(({ id, name, children, isLeaf }) => {
     if (isLeaf) return id === excluded ? [] : [{ key: String(id), value: name, title: name }];
-    const nested = selectTree(children ?? [], excluded);
+    const nested = selectTree(children ?? [], excluded, flat);
+    if (flat) return nested;
     return nested.length ? [{ key: `group-${id}`, title: name, children: nested }] : [];
   });
 }
@@ -54,7 +56,6 @@ export function selectTree(nodes, excluded) {
 const reportHelp = {
   reportConfig: ["Тип отчёта", "Выберите тип отчёта"],
   report_type: ["Источник данных", "Выберите источник данных", "source"],
-  sortOrder: ["Сортировка показателя", "Выберите порядок сортировки", "order"],
 };
 
 export function WidgetFormSelect({ name, ...props }) {
@@ -66,27 +67,51 @@ export function WidgetFormSelect({ name, ...props }) {
   );
 }
 
-export function WidgetGroupingSelect({ name, label, isTable, options, excluded, ...props }) {
-  const { field, fieldState } = useController({ name });
+const heatmapGrouping = {
+  columns: { helpField: "heatmapColumns", placeholder: "Выберите поле для столбцов" },
+  rows: { helpField: "heatmapRows", placeholder: "Выберите поле для строк" },
+};
+
+export function WidgetGroupingSelect({ name, label, isTable, axis, options, excluded, placeholder, ...props }) {
+  const { field, fieldState, formState: { isSubmitted } } = useController({ name });
+  const heatmapField = heatmapGrouping[axis];
   return (
-    <HelpRow field={isTable ? "tableGroup" : "chartGroup"} label={label}>
-      <Select {...props} unstable_popupFloating label={label} value={field.value ? [field.value] : []}
+    <HelpRow field={heatmapField?.helpField ?? (isTable ? "tableGroup" : "chartGroup")} label={label}>
+      <Select {...props} unstable_popupFloating label={label} placeholder={heatmapField?.placeholder ?? placeholder}
+        value={field.value ? [field.value] : []}
         onChange={(selection) => field.onChange(selection?.[0] ?? "")}
-        onBlur={field.onBlur} validation={fieldState.error && fieldState.isTouched ? "error" : undefined}
-        treeProps={{ checkable: false, treeData: selectTree(options, excluded) }} />
+        onBlur={field.onBlur} validation={fieldState.error && (fieldState.isTouched || isSubmitted) ? "error" : undefined}
+        treeProps={{ checkable: false, treeData: selectTree(options, excluded, true) }} />
     </HelpRow>
   );
 }
 
+export const metricOrdinals = ["Первый", "Второй", "Третий", "Четвёртый", "Пятый"];
+
 export function WidgetMetricSelect({ fieldIndex, ...props }) {
   const type = useWatch({ name: "chartType" });
-  const [label, placeholder, helpField] = type === "funnel"
-    ? [`Этап ${fieldIndex + 1}`, "Выберите показатель для этапа", "stage"]
-    : type === "treemap"
-      ? (fieldIndex === 0
-        ? ["Размер секций", "Выберите показатель для размера", "tileSize"]
-        : ["Цвет секций", "Выберите показатель для цвета", "tileColor"])
-      : [props.label, props.placeholder, "metric"];
+  if (type === "table") {
+    return <Select {...props} unstable_popupFloating label="Столбец" placeholder="Выберите столбец" />;
+  }
+  if (type === "funnel") {
+    return <Select {...props} unstable_popupFloating label={`Этап ${fieldIndex + 1}`} placeholder="Выберите показатель для этапа" />;
+  }
+  const isStackedBar = type === "stackedBar" || type === "horizontalStackedBar";
+  if (isStackedBar) {
+    const ordinal = metricOrdinals[fieldIndex];
+    const label = fieldIndex === 0 ? "Показатель" : `${ordinal} показатель`;
+    const placeholder = fieldIndex === 0 ? "Выберите показатель" : `Выберите ${ordinal.toLocaleLowerCase("ru")} показатель`;
+    const select = <Select {...props} unstable_popupFloating label={label} placeholder={placeholder} />;
+    if (type === "horizontalStackedBar") return select;
+    return fieldIndex === 0
+      ? <HelpRow field="metric" label={label}>{select}</HelpRow>
+      : <div className="widget-help-row">{select}</div>;
+  }
+  const [label, placeholder, helpField] = type === "treemap"
+    ? (fieldIndex === 0
+      ? ["Размер секций", "Выберите показатель для размера", "tileSize"]
+      : ["Цвет секций", "Выберите показатель для цвета", "tileColor"])
+    : [props.label, props.placeholder, "metric"];
   return (
     <HelpRow field={helpField} label={label}>
       <Select {...props} unstable_popupFloating label={label} placeholder={placeholder} />
@@ -95,5 +120,5 @@ export function WidgetMetricSelect({ fieldIndex, ...props }) {
 }
 
 export function WidgetTextField(props) {
-  return <HelpRow field="text" label="Текст"><FormTextArea {...props} /></HelpRow>;
+  return <div className="widget-help-row widget-designer-text-field"><FormTextArea {...props} /></div>;
 }

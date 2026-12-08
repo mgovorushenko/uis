@@ -74,6 +74,7 @@ function FilterPopover({ open, onOpenChange, existing, filters, onApply, childre
 export function WidgetFilters({ reportType }) {
   const { setValue } = useFormContext();
   const filters = useWatch({ name: "filters" }) ?? [];
+  const hasFilters = filters.length > 0;
   const { reportFilters = [] } = useGetReportFilters(reportType);
   const [editorIndex, setEditorIndex] = useState(null);
   const update = (list) => setValue("filters", list, { shouldDirty: true, shouldValidate: true });
@@ -110,9 +111,9 @@ export function WidgetFilters({ reportType }) {
         );
       })}
       <FilterPopover {...editorProps(filters.length)}>
-        <Button size="extrasmall" theme="secondary" type="outline" prefix={<Icon component="Add16" />}
+        <Button size="extrasmall" theme="secondary" type="outline" prefix={<Icon component={hasFilters ? "Add16" : "Filter16"} />}
           disabled={!reportType || !reportFilters.length}>
-          Добавить фильтр
+          {hasFilters ? "Добавить фильтр" : "Фильтровать"}
         </Button>
       </FilterPopover>
     </div>

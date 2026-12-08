@@ -21,6 +21,30 @@
 .widget-designer-original-fields [test-id$="-widget-filters-switch"] { display: none; }
 .widget-designer-original-fields div:has(> [test-id$="-widget-filters-switch"]) { display: none; }
 
+.widget-metric-removable-row {
+  position: relative;
+  width: calc(100% - 20px - var(--cmgui-spacing-2));
+}
+
+.widget-metric-removable-row > .widget-help {
+  position: absolute;
+  inset-inline-start: calc(100% + var(--cmgui-spacing-2));
+}
+
+.widget-stacked-removable-row > div:has(> [test-id*="-widget-stacked-column-"]) { flex: 1; min-width: 0; }
+.widget-funnel-stage-row > div:has(> [test-id*="-widget-column-"]) { flex: 1; min-width: 0; }
+.widget-table-column-row > button[test-id*="-widget-column-drag-"] {
+  flex: 0 0 20px;
+  margin-inline-end: var(--cmgui-spacing-1);
+  padding-inline: 0;
+}
+
+.widget-funnel-stage-row > button[test-id*="-widget-column-drag-"] {
+  position: absolute;
+  inset-inline-end: 100%;
+  width: 20px;
+}
+
 .widget-designer-title { max-width: 100%; vertical-align: top; color: var(--cmgui-color-text-primary); font: var(--cmgui-font-title-overlay); }
 .widget-designer-title .node-settings-title-edit:focus-visible { opacity: 1; }
 
@@ -33,6 +57,8 @@
   align-items: center;
   gap: var(--cmgui-spacing-2);
 }
+
+.widget-designer-text-field .cmgui-textarea-bottom-wrapper { display: none; }
 
 .widget-help {
   display: grid;
@@ -130,7 +156,7 @@
   padding: var(--cmgui-spacing-5);
   place-items: center;
   border-radius: var(--cmgui-border-radius-large);
-  background: var(--cmgui-color-bg-main-gray);
+  background: var(--cmgui-color-bg-main-gray-light);
 }
 
 .widget-designer-preview > p {
@@ -144,6 +170,12 @@
   align-content: center;
   gap: var(--cmgui-spacing-4);
 }
+
+.widget-designer-sort,
+.widget-designer-funnel-orientation { margin-inline-start: auto; }
+.widget-designer-preview-toolbar .cmgui-tab:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.widget-designer-preview:has(.widget-designer-chart [test-id$="__empty"])
+  :is(.widget-designer-sort, .widget-designer-funnel-orientation) { display: none; }
 
 .widget-designer-preview-toolbar {
   display: flex;
@@ -166,7 +198,50 @@
 }
 
 .widget-designer-detail { width: 144px; max-width: 100%; }
+.widget-designer-preview-color { margin-inline-start: auto; }
+.widget-designer-preview-color > div { column-gap: 10px; }
+.widget-designer-preview-color .custom-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--cmgui-border-radius-small);
+}
+.custom-badge.custom-badge-color-special-00 {
+  border: 0;
+  background-image:
+    linear-gradient(90deg, var(--cmgui-color-icon-secondary) 50%, var(--cmgui-color-bg-main-gray) 50%),
+    linear-gradient(90deg, var(--cmgui-color-bg-main-gray) 50%, var(--cmgui-color-icon-secondary) 50%);
+}
+
+.widget-divider-no-color.widget-divider-no-color,
+.widget-divider-no-color.widget-divider-no-color:hover { border-color: transparent; }
+
+.widget-designer-chart .widget-divider-no-color.widget-divider-no-color {
+  border-color: var(--cmgui-color-border-primary);
+}
+
 .widget-designer-detail .cmgui-select-label { display: none; }
+
+[test-id*="horizontal-stacked-bar__legend__item-"] .cmgui-checkbox-inner {
+  background-clip: padding-box;
+}
+
+.react-grid-item[test-id*="-widget-pie-"] {
+  container: dashboard-pie / size;
+}
+
+@container dashboard-pie (max-height: 300px) {
+  [test-id*="-widget-card-pie-"][test-id$="__header"] {
+    height: 64px;
+    padding-bottom: var(--cmgui-spacing-1);
+  }
+
+  [test-id*="-widget-card-pie-"][test-id$="__body"] {
+    height: auto;
+    min-height: 0;
+  }
+
+  [test-id="charts-pie"].cmgui-box { gap: var(--cmgui-spacing-2); }
+}
 
 .widget-designer-chart {
   width: 100%;
@@ -183,14 +258,17 @@
 }
 
 .widget-designer-chart[data-chart-type="textArea"] {
+  align-self: start;
   height: auto;
   min-height: 120px;
   max-height: 368px;
   overflow-wrap: anywhere;
 }
 
+.widget-designer-text-preview.has-widget { grid-template-rows: auto 1fr; }
 .widget-designer-chart[data-chart-type="divider"] { height: 64px; }
 .widget-designer-chart[data-chart-type="divider"][data-mode="divider"] { height: 40px; }
+.widget-designer-chart[data-chart-type="divider"][data-mode="divider"] > :first-child { padding-block: 0; }
 
 .widget-line-totals {
   margin-top: var(--cmgui-spacing-1);
