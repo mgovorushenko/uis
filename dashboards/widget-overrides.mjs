@@ -189,7 +189,7 @@ export function widgetOverrides() {
           contents = replaceOnce(contents, "children: formatMessage({", "children: label ?? formatMessage({");
           contents = replaceOnce(contents, 'placement: "bottomLeft",', "placement,");
           contents = replaceOnce(contents, 'gap: 3,\n\t\t\t\ttestId: getTestId("widget-color-list"),\n\t\t\t\tchildren: COLORS.slice(isTreeMap || isHeatmap || isHorizontalBar ? 2 : 0)',
-            'gap: 3,\n\t\t\t\ttestId: getTestId("widget-color-list"),\n\t\t\t\tchildren: [allowMulticolor && jsx("button", { type: "button", className: "widget-multicolor-option", "aria-pressed": field.value === "multicolor", onClick: () => handleChange("multicolor"), children: "Разноцветные" }), ...COLORS.slice(isTreeMap || isHeatmap || isHorizontalBar || allowMulticolor ? 2 : 0)');
+            'gap: 3,\n\t\t\t\ttestId: getTestId("widget-color-list"),\n\t\t\t\tchildren: [allowMulticolor && jsx("button", { type: "button", className: "custom-badge custom-badge-multicolor widget-multicolor-option", "aria-label": "Разноцветные", "aria-pressed": field.value === "multicolor", onClick: () => handleChange("multicolor") }), ...COLORS.slice(isTreeMap || isHeatmap || isHorizontalBar || allowMulticolor ? 2 : 0)');
           contents = replaceOnce(contents, '}, color))\n', '}, color))]\n');
         } else if (path.endsWith("/SecondColumnControl.js")) {
           contents = fieldsImport("Help") + contents;

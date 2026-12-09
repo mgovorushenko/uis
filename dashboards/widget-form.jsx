@@ -377,15 +377,19 @@ export function WidgetModalContent({ currentWidget, isCreateMode }) {
               )}
               {isFunnel && <FunnelOrientationTabs mode={values.mode} onChange={(mode) => setValue("mode", mode, fieldChange)} />}
               {isLine && <div className="widget-designer-detail"><DateTimeDimensions /></div>}
-              {showPreviewColor && (
-                <div className="widget-designer-visibility widget-designer-preview-color">
-                  <ColorControlForm name="color" label={hasBarColor ? "Цвет" : undefined}
-                    allowMulticolor={hasBarColor} placement="bottomRight" />
+              {(showSort || showPreviewColor) && (
+                <div className="widget-designer-preview-actions">
+                  {showSort && (
+                    <SortTabs order={values.sortOrder} disabled={values.secondColumnControl}
+                      onChange={(order) => setValue("sortOrder", order, fieldChange)} />
+                  )}
+                  {showPreviewColor && (
+                    <div className="widget-designer-visibility widget-designer-preview-color">
+                      <ColorControlForm name="color" label={hasBarColor ? "Цвет" : undefined}
+                        allowMulticolor={hasBarColor} placement="bottomRight" />
+                    </div>
+                  )}
                 </div>
-              )}
-              {showSort && (
-                <SortTabs order={values.sortOrder} disabled={values.secondColumnControl}
-                  onChange={(order) => setValue("sortOrder", order, fieldChange)} />
               )}
             </div>
           )}

@@ -171,7 +171,6 @@
   gap: var(--cmgui-spacing-4);
 }
 
-.widget-designer-sort,
 .widget-designer-funnel-orientation { margin-inline-start: auto; }
 .widget-designer-preview-toolbar .cmgui-tab:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .widget-designer-preview:has(.widget-designer-chart [test-id$="__empty"])
@@ -197,42 +196,34 @@
   font: var(--cmgui-font-body);
 }
 
+.widget-designer-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cmgui-spacing-2);
+  margin-inline-start: auto;
+}
+
 .widget-designer-detail { width: 144px; max-width: 100%; }
-.widget-designer-preview-color { margin-inline-start: auto; }
 .widget-designer-preview-color > div { column-gap: 10px; }
 .widget-designer-preview-color .custom-badge {
   width: 20px;
   height: 20px;
   border-radius: var(--cmgui-border-radius-small);
 }
-.custom-badge.custom-badge-multicolor,
-.widget-multicolor-option::before {
-  background: linear-gradient(90deg,
-    var(--cmgui-color-special-1) 25%,
+.custom-badge.custom-badge-multicolor {
+  background: conic-gradient(
+    var(--cmgui-color-special-1) 0 25%,
     var(--cmgui-color-special-2) 25% 50%,
     var(--cmgui-color-special-4) 50% 75%,
     var(--cmgui-color-special-5) 75%);
 }
 .widget-multicolor-option {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--cmgui-spacing-2);
-  padding: var(--cmgui-spacing-1) var(--cmgui-spacing-2);
+  padding: 0;
   border: 0;
-  border-radius: var(--cmgui-border-radius-small);
-  background: transparent;
-  color: inherit;
-  font: var(--cmgui-font-body);
-  cursor: pointer;
 }
-.widget-multicolor-option:is(:hover, [aria-pressed="true"]) {
-  background-color: var(--cmgui-color-bg-main-gray-light);
-}
-.widget-multicolor-option::before {
-  content: "";
-  width: 20px;
-  height: 20px;
-  border-radius: var(--cmgui-border-radius-small);
+.widget-multicolor-option:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 .custom-badge.custom-badge-color-special-00 {
   border: 0;
