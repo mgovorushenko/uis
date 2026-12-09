@@ -297,7 +297,8 @@ export function WidgetModalContent({ currentWidget, isCreateMode }) {
   const showSort = chartType === "bar";
   const isDivider = chartType === "divider";
   const isSimple = isDivider || chartType === "textArea";
-  const showPreviewColor = isSimple || ["horizontalBar", "heatmap", "treemap"].includes(chartType);
+  const hasBarColor = isBarChart && !getIsStackedChartType(chartType);
+  const showPreviewColor = hasBarColor || isSimple || ["heatmap", "treemap"].includes(chartType);
   const hasLegend = legendTypes.has(chartType) || (isFunnel && values.mode === "vertical");
   const automaticTitle = (!isSimple && metricName) || titles[chartType] || "Новый виджет";
   const title = isDivider ? automaticTitle : customTitle || automaticTitle;
@@ -378,7 +379,8 @@ export function WidgetModalContent({ currentWidget, isCreateMode }) {
               {isLine && <div className="widget-designer-detail"><DateTimeDimensions /></div>}
               {showPreviewColor && (
                 <div className="widget-designer-visibility widget-designer-preview-color">
-                  <ColorControlForm name="color" label={chartType === "horizontalBar" ? "Цвет" : undefined} placement="bottomRight" />
+                  <ColorControlForm name="color" label={hasBarColor ? "Цвет" : undefined}
+                    allowMulticolor={hasBarColor} placement="bottomRight" />
                 </div>
               )}
               {showSort && (

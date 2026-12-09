@@ -49,6 +49,8 @@ export function widgetOverrides() {
             'const formColumns = (chartType === "heatmap" ? [columns[0] ?? ""] : columns).map((column) => ({');
           contents = replaceOnce(contents, "secondColumnControl: !isStackedBar && columns?.length > 1,",
             "secondColumnControl: !isStackedBar && formColumns.length > 1,");
+          contents = replaceOnce(contents, 'const { color = "color-special-1",',
+            'const { color = chartType === "bar" ? "multicolor" : "color-special-1",');
           contents = replaceOnce(contents, "...defaultFormValues,",
             '...defaultFormValues,\n\t\t\t\tdividerText: "",');
           contents = replaceOnce(contents, "\n\t\t\t\twidgetName,\n",
@@ -85,6 +87,13 @@ export function widgetOverrides() {
           }
           switch (nextChartType) {`);
         contents = replaceOnce(contents, "const { control, getValues, setValue }", "const { control, getValues, setValue, trigger }");
+        contents = replaceOnce(contents, 'const nextColor = nextChartType === "textArea" && chartColor?.includes("00") ? "color-special-0" : chartColor;',
+          'const nextColor = chartColor === "multicolor" || (nextChartType === "textArea" && chartColor?.includes("00")) ? "color-special-0" : chartColor;');
+        contents = replaceOnce(contents, 'if (nextChartType === "horizontalBar") {\n\t\t\t\t\tsetValue("color", "color-special-1");\n\t\t\t\t}',
+          `if (nextChartType === "bar" || nextChartType === "horizontalBar") {
+            const isSwitchingBarDirection = chartType === "bar" || chartType === "horizontalBar";
+            if (!isSwitchingBarDirection) setValue("color", nextChartType === "bar" ? "multicolor" : "color-special-1");
+          }`);
         contents = replaceOnce(contents, 'case "textArea":\n\t\t\tcase "divider": {',
           'case "textArea":\n\t\t\t\tif (!getValues("description")?.trim()) setValue("description", "Здесь можно добавить пояснение к данным на дашборде");\n\t\t\tcase "divider": {');
         contents = replaceOnce(contents, 'case "heatmap": {\n\t\t\t\tsetValue("color", "color-special-1");',
@@ -176,9 +185,12 @@ export function widgetOverrides() {
           contents = replaceOnce(contents, 'onChange: handleReportTypeChange,\n\t\t\tisLoading: isReportTypesLoading,\n\t\t\ttestId: getTestId("widget-report-config")',
             'onChange: (config) => handleReportTypeChange((config === "flat" ? flat : aggregated)[0]?.id ?? ""),\n\t\t\tisLoading: isReportTypesLoading,\n\t\t\ttestId: getTestId("widget-report-config")');
         } else if (path.endsWith("/ColorControl.js")) {
-          contents = replaceOnce(contents, "const { name } = props;", 'const { name, label, placement = "bottomLeft" } = props;');
+          contents = replaceOnce(contents, "const { name } = props;", 'const { name, label, allowMulticolor = false, placement = "bottomLeft" } = props;');
           contents = replaceOnce(contents, "children: formatMessage({", "children: label ?? formatMessage({");
           contents = replaceOnce(contents, 'placement: "bottomLeft",', "placement,");
+          contents = replaceOnce(contents, 'gap: 3,\n\t\t\t\ttestId: getTestId("widget-color-list"),\n\t\t\t\tchildren: COLORS.slice(isTreeMap || isHeatmap || isHorizontalBar ? 2 : 0)',
+            'gap: 3,\n\t\t\t\ttestId: getTestId("widget-color-list"),\n\t\t\t\tchildren: [allowMulticolor && jsx("button", { type: "button", className: "widget-multicolor-option", "aria-pressed": field.value === "multicolor", onClick: () => handleChange("multicolor"), children: "Разноцветные" }), ...COLORS.slice(isTreeMap || isHeatmap || isHorizontalBar || allowMulticolor ? 2 : 0)');
+          contents = replaceOnce(contents, '}, color))\n', '}, color))]\n');
         } else if (path.endsWith("/SecondColumnControl.js")) {
           contents = fieldsImport("Help") + contents;
           contents = replaceOnce(contents, "import { jsx }", "import { jsx, jsxs }");
@@ -330,6 +342,14 @@ export function widgetOverrides() {
         return { contents, loader: "js", resolveDir: dirname(path) };
       });
 
+      build.onLoad({ filter: /\/widget-modal\/utils\/processWidgets\.js$/ }, async ({ path }) => {
+        if (!path.includes("/@comagic/reports/lib/")) return;
+        const source = await readFile(path, "utf8");
+        const contents = replaceOnce(source, '"textArea",\n\t\t"horizontalBar"',
+          '"textArea",\n\t\t"bar",\n\t\t"horizontalBar"');
+        return { contents, loader: "js", resolveDir: dirname(path) };
+      });
+
       build.onResolve({ filter: /^uis-local-line-widget-totals$/ }, () => ({
         path: fileURLToPath(new URL("./line-widget-totals.jsx", import.meta.url)),
       }));
@@ -384,17 +404,55 @@ export function widgetOverrides() {
         contents = replaceOnce(contents, chartStart,
           chartStart + "\n\t\t\thideLegend: widget.displayParams.showLegend === false,");
         if (component === "HorizontalBarWidget.js") {
+          contents = replaceOnce(contents, "TooltipContainer, BaseHorizontalStackedBarChart",
+            "TooltipContainer, BaseHorizontalStackedBarChart, useThemeColors");
+          contents = replaceOnce(contents, "const backgroundColor = widget.displayParams.color;",
+            `const backgroundColor = widget.displayParams.color;
+            const { colors } = useThemeColors();
+            const isMulticolor = !isStacked && backgroundColor === "multicolor";`);
           contents = replaceOnce(contents, "isStacked || model.series.length !== 1 || !backgroundColor",
-            "isStacked || !backgroundColor");
+            "isStacked || isMulticolor || !backgroundColor");
           contents = replaceOnce(contents, 'return `var(--cmgui-${backgroundColor})`;',
             'return getComputedStyle(document.documentElement).getPropertyValue(`--cmgui-${backgroundColor}`).trim() || undefined;');
-          contents = replaceOnce(contents, "backgroundColor,\n\t\tisStacked,\n\t\tmodel.series.length", "backgroundColor,\n\t\tisStacked");
+          contents = replaceOnce(contents, "backgroundColor,\n\t\tisStacked,\n\t\tmodel.series.length", "backgroundColor,\n\t\tisStacked,\n\t\tisMulticolor");
+          contents = replaceOnce(contents, `const chartModel = useMemo(() => getHorizontalBarWidgetModel({
+		color: metricColor,
+		isStacked,
+		model
+	}), [
+		isStacked,
+		metricColor,
+		model
+	]);`, `const chartModel = useMemo(() => {
+            const chart = getHorizontalBarWidgetModel({ color: metricColor, isStacked, model });
+            if (!isMulticolor || !colors.length) return chart;
+            return {
+              ...chart,
+              series: chart.series.map((series) => ({ ...series, color: undefined })),
+              rows: chart.rows.map((row, index) => ({ ...row, color: colors[index % colors.length] }))
+            };
+          }, [colors, isMulticolor, isStacked, metricColor, model]);`);
+          contents = replaceOnce(contents, "chartModel.series.flatMap((item) => item.color ? [{",
+            "chartModel.series.flatMap((item) => (row.color ?? item.color) ? [{");
+          contents = replaceOnce(contents, "color: item.color\n", "color: row.color ?? item.color\n");
         }
         if (["BarWidget.js", "StackedBarWidget.js", "HorizontalBarWidget.js"].includes(component)) {
           contents = 'import { GroupedWidgetTotals } from "uis-local-line-widget-totals";\n' + contents;
           const totals = "jsx(GroupedWidgetTotals, { widget, dateFrom, dateTill, goal_ids })";
           if (component === "BarWidget.js") {
             contents = replaceOnce(contents, "caption: totalCaption,", `caption: isWidgetCompareMode ? totalCaption : isDataExist ? ${totals} : null,`);
+            contents = replaceOnce(contents, "getBarData = (data, colors,",
+              "getBarData = (data, colors, singleColor,");
+            contents = replaceOnce(contents, "const color = colors[index];",
+              "const color = singleColor || colors[index % colors.length];");
+            contents = replaceOnce(contents, "const widgetColumns = useWidgetColumns(columns, report_type);",
+              `const selectedColor = widget.displayParams.color;
+              const singleColor = selectedColor && selectedColor !== "multicolor"
+                ? getComputedStyle(document.documentElement).getPropertyValue(\`--cmgui-\${selectedColor}\`).trim()
+                : undefined;
+              const widgetColumns = useWidgetColumns(columns, report_type);`);
+            contents = replaceOnce(contents, "getBarData(data, colors,", "getBarData(data, colors, singleColor,");
+            contents = replaceOnce(contents, "isWidgetCompareMode,\n\t\tqueryData\n", "isWidgetCompareMode,\n\t\tqueryData,\n\t\tsingleColor\n");
           } else {
             contents = replaceOnce(contents, "isDataExists: model.groups.length > 0,",
               `isDataExists: model.groups.length > 0,\n\t\tcaption: model.groups.length ? ${totals} : null,`);

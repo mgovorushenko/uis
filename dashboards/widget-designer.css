@@ -205,6 +205,35 @@
   height: 20px;
   border-radius: var(--cmgui-border-radius-small);
 }
+.custom-badge.custom-badge-multicolor,
+.widget-multicolor-option::before {
+  background: linear-gradient(90deg,
+    var(--cmgui-color-special-1) 25%,
+    var(--cmgui-color-special-2) 25% 50%,
+    var(--cmgui-color-special-4) 50% 75%,
+    var(--cmgui-color-special-5) 75%);
+}
+.widget-multicolor-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cmgui-spacing-2);
+  padding: var(--cmgui-spacing-1) var(--cmgui-spacing-2);
+  border: 0;
+  border-radius: var(--cmgui-border-radius-small);
+  background: transparent;
+  color: inherit;
+  font: var(--cmgui-font-body);
+  cursor: pointer;
+}
+.widget-multicolor-option:is(:hover, [aria-pressed="true"]) {
+  background-color: var(--cmgui-color-bg-main-gray-light);
+}
+.widget-multicolor-option::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: var(--cmgui-border-radius-small);
+}
 .custom-badge.custom-badge-color-special-00 {
   border: 0;
   background-image:
