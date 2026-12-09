@@ -259,14 +259,23 @@ export function widgetOverrides() {
       build.onLoad({ filter: /\/components\/tabs\/tab\.js$/ }, async ({ path }) => {
         if (!path.includes("/@comagic/ui/lib/")) return;
         let contents = await readFile(path, "utf8");
-        contents = replaceOnce(contents, "  testId,\n  tabIndex,", "  testId,\n  ariaLabel,\n  tabIndex,");
+        contents = replaceOnce(contents, "import { useCallback, useMemo }", "import { useCallback, useMemo, useState }");
+        contents = replaceOnce(contents, "import '../tooltip/tooltip.js';", "import Tooltip from '../tooltip/tooltip.js';");
+        contents = replaceOnce(contents, "  testId,\n  tabIndex,", "  testId,\n  ariaLabel,\n  showTooltip,\n  tabIndex,");
+        contents = replaceOnce(contents, "  const onClick = useCallback", "  const [tooltipVisible, setTooltipVisible] = useState(false);\n  const onClick = useCallback");
         contents = replaceOnce(contents, '    if (onTabClick && !disabled) {',
           '    if (ariaLabel && onTabClick) {\n'
           + '      return {\n'
           + '        role: "button", "aria-label": ariaLabel, "aria-pressed": active, "aria-disabled": disabled,\n'
           + '        tabIndex: disabled ? -1 : 0,\n'
           + '        onClick: disabled ? undefined : onClick,\n'
+          + '        onFocus: showTooltip ? (event) => { if (event.currentTarget.matches(":focus-visible")) setTooltipVisible(true); } : undefined,\n'
+          + '        onBlur: showTooltip ? () => setTooltipVisible(false) : undefined,\n'
           + '        onKeyDown: disabled ? undefined : (event) => {\n'
+          + '          if (event.key === "Escape" && tooltipVisible) {\n'
+          + '            event.stopPropagation();\n'
+          + '            setTooltipVisible(false);\n'
+          + '          }\n'
           + '          if (event.key === "Enter" || event.key === " ") {\n'
           + '            event.preventDefault();\n'
           + '            onClick();\n'
@@ -275,7 +284,21 @@ export function widgetOverrides() {
           + '      };\n'
           + '    }\n'
           + '    if (onTabClick && !disabled) {');
-        contents = replaceOnce(contents, '}, [disabled, onClick, onTabClick]);', '}, [active, ariaLabel, disabled, onClick, onTabClick]);');
+        contents = replaceOnce(contents, '}, [disabled, onClick, onTabClick]);',
+          '}, [active, ariaLabel, disabled, onClick, onTabClick, showTooltip, tooltipVisible]);');
+        contents = replaceOnce(contents, '  return /* @__PURE__ */ jsx(Fragment, { children: /* @__PURE__ */ jsxs("div",',
+          '  const tab = /* @__PURE__ */ jsxs("div",');
+        contents = replaceOnce(contents, '  ] })) });\n}', `  ] }));
+  return showTooltip && ariaLabel ? jsx(Tooltip, {
+    text: jsx("span", { role: "tooltip", children: ariaLabel }),
+    innerClassname: "widget-help-tooltip",
+    trigger: "hover",
+    mouseEnterDelay: 0.3,
+    visible: tooltipVisible,
+    onVisibleChange: setTooltipVisible,
+    children: tab
+  }) : tab;
+}`);
         return { contents, loader: "js", resolveDir: dirname(path) };
       });
 

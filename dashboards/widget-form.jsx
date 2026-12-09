@@ -68,7 +68,7 @@ function SortTabs({ order, disabled, onChange }) {
       <Tabs current={current} disabled={disabled} onChange={(index) => onChange(options[index])}
         autoWidth contentPadding={false} testId="reports-dashboard-widget-sort-order">
         {options.map((key) => (
-          <Tab key={key} ariaLabel={labels.get(key)} icon={<Icon component={SORT_ORDER_ICONS[key]} />} />
+          <Tab key={key} ariaLabel={labels.get(key)} showTooltip icon={<Icon component={SORT_ORDER_ICONS[key]} />} />
         ))}
       </Tabs>
     </div>
