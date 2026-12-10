@@ -8,12 +8,12 @@
   const tabGroup = (label, tabs) => [label, {tabs}];
   const L = (...labels) => labels.map(leaf);
   const settings = variant === 1 ? [
+    group('Employees & Access', L('Employees', 'Group Permissions', 'Status List', 'Activity schedule')),
     group('Telephony', [
       ...L('Phone Numbers', 'SIP-Lines', 'SIP-trunks'),
       tabGroup('Outgoing Caller ID', ['Caller ID Groups', 'Caller ID Rules']),
     ]),
     group('Call Handling', L('Scenario', 'Call blocking', 'Conversation Options')),
-    group('Employees & Access', L('Employees', 'Group Permissions', 'Status List', 'Activity schedule')),
     group('Quality Assurance', L('Speech analytics', 'Tag Management')),
     group('Security & Access', L('Security', 'IP Whitelists', 'Authorization Management')),
     group('General Settings', L('Files', 'Websites', 'Notifications')),
