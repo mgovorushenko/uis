@@ -36,7 +36,7 @@
     ['Autodialer', 'assets/icons/robot_20'],
     ['Chats', 'message_20'],
     ['Contacts', 'contact_20'],
-    ['FMC lines', 'assets/icons/call-contact-number_20'],
+    ['FMC lines', 'octella-menu/assets/sim-card_20'],
   ];
   const railBottom = [
     ['Balance', 'upgrade_plan_20'],
