@@ -8,39 +8,39 @@
   const tabGroup = (label, tabs) => [label, {tabs}];
   const L = (...labels) => labels.map(leaf);
   const settings = variant === 1 ? [
-    group('Телефония', [
-      ...L('Телефонные номера', 'SIP-линии', 'SIP-транки'),
-      tabGroup('Исходящий Caller ID', ['Группы Caller ID', 'Правила Caller ID']),
+    group('Telephony', [
+      ...L('Phone Numbers', 'SIP-Lines', 'SIP-trunks'),
+      tabGroup('Outgoing Caller ID', ['Caller ID Groups', 'Caller ID Rules']),
     ]),
-    group('Обработка звонков', L('Сценарии', 'Черный список', 'Опции разговора')),
-    group('Сотрудники и доступ', L('Сотрудники', 'Групповые права доступа', 'Статусы сотрудников', 'Графики работы')),
-    group('Оценка коммуникаций', L('Речевая аналитика', 'Теги')),
-    group('Безопасность', L('Настройки безопасности', 'Белые списки IP', 'Управление авторизациями')),
-    group('Общие данные', L('Файлы', 'Сайты', 'Уведомления')),
+    group('Call Handling', L('Scenario', 'Call blocking', 'Conversation Options')),
+    group('Employees & Access', L('Employees', 'Group Permissions', 'Status List', 'Activity schedule')),
+    group('Quality Assurance', L('Speech analytics', 'Tag Management')),
+    group('Security & Access', L('Security', 'IP Whitelists', 'Authorization Management')),
+    group('General Settings', L('Files', 'Websites', 'Notifications')),
   ] : [
-    tabGroup('Сотрудники и права доступа', ['Сотрудники', 'Групповые права доступа']),
-    group('Каналы коммуникаций', L('Телефонные номера', 'SIP-линии', 'SIP-транки', 'Группы Caller ID', 'Правила Caller ID')),
-    group('Обработка обращений', L('Сценарии', 'Черный список', 'Графики работы')),
-    group('Действия в звонке и чате', L('Опции разговора')),
-    group('Оценка коммуникаций', L('Речевая аналитика', 'Теги')),
-    group('Общие данные', L('Сайты', 'Файлы', 'Статусы сотрудников', 'Уведомления')),
-    group('Безопасность', L('Настройки безопасности', 'Белые списки IP', 'Управление авторизациями')),
+    tabGroup('Employees & Permissions', ['Employees', 'Group Permissions']),
+    group('Communication Channels', L('Phone Numbers', 'SIP-Lines', 'SIP-trunks', 'Caller ID Groups', 'Caller ID Rules')),
+    group('Routing & Handling', L('Scenario', 'Call blocking', 'Activity schedule')),
+    group('Call & Chat Actions', L('Conversation Options')),
+    group('Quality Assurance', L('Speech analytics', 'Tag Management')),
+    group('General Settings', L('Websites', 'Files', 'Status List', 'Notifications')),
+    group('Security & Access', L('Security', 'IP Whitelists', 'Authorization Management')),
   ];
-  const integration = L('Интеграции', 'HTTP-уведомления', 'Технический журнал');
+  const integration = L('Integrations', 'HTTP Notifications', 'Tech log');
   const railTop = [
-    ['Дашборды', 'dashboard_20'],
-    ['Статистика', 'analytic-report_20'],
-    ['Звонки', 'assets/icons/call-active_20'],
-    ['Настройки', 'settings_20'],
-    ['Интеграции', 'integrations_20'],
-    ['Автообзвон', 'assets/icons/robot_20'],
-    ['Чаты', 'message_20'],
-    ['Контакты', 'contact_20'],
-    ['FMC-линии', 'assets/icons/call-contact-number_20'],
+    ['Dashboards', 'dashboard_20'],
+    ['Statistics', 'analytic-report_20'],
+    ['Calls', 'assets/icons/call-active_20'],
+    ['Settings', 'settings_20'],
+    ['Integrations', 'integrations_20'],
+    ['Autodialer', 'assets/icons/robot_20'],
+    ['Chats', 'message_20'],
+    ['Contacts', 'contact_20'],
+    ['FMC lines', 'assets/icons/call-contact-number_20'],
   ];
   const railBottom = [
-    ['Баланс', 'upgrade_plan_20'],
-    ['Администратор', 'user_20'],
+    ['Balance', 'upgrade_plan_20'],
+    ['Administrator', 'user_20'],
   ];
   let activeLeaf = null;
   let activeTab = 0;
@@ -84,7 +84,7 @@
     }
     document.querySelectorAll('[data-prototype-menu-toggle]').forEach(b => {
       const name = b.getAttribute('aria-label');
-      b.toggleAttribute('data-current', name === 'Настройки' ? hasCurrent(settings) : name === 'Интеграции' ? hasCurrent(integration) : false);
+      b.toggleAttribute('data-current', name === 'Settings' ? hasCurrent(settings) : name === 'Integrations' ? hasCurrent(integration) : false);
     });
   }
 
@@ -103,7 +103,7 @@
   }
 
   function railButton([label, glyph]) {
-    const state = ['Настройки', 'Интеграции'].includes(label)
+    const state = ['Settings', 'Integrations'].includes(label)
       ? 'data-prototype-menu-toggle aria-controls="prototypeSettingsMenu" aria-expanded="false"'
       : 'disabled';
     return `<button type="button" class="prototype-rail-button" aria-label="${label}" title="${label}" ${state}>${icon(glyph)}<span>${label}</span></button>`;
@@ -123,12 +123,12 @@
     connectedCallback() {
       if (this.firstElementChild) return;
       this.innerHTML = `
-        <aside class="prototype-rail" aria-label="Основная навигация">
+        <aside class="prototype-rail" aria-label="Main navigation">
           <div class="prototype-rail-stack">
             ${this.hasAttribute('brand')
               ? '<div class="prototype-rail-logo" data-outgoing-environment></div>'
               : `<a class="prototype-rail-logo" href="${base}" aria-label="UIS">${icon('logo-uis_32', 32)}</a>`}
-            <button class="prototype-rail-search" type="button" aria-label="Поиск разделов" title="Поиск вне рамок прототипа" disabled>${icon('search_16', 16)}</button>
+            <button class="prototype-rail-search" type="button" aria-label="Search sections" title="Search is outside prototype scope" disabled>${icon('search_16', 16)}</button>
             ${railTop.map(railButton).join('')}
           </div>
           <div class="prototype-rail-stack">${railBottom.map(railButton).join('')}</div>
@@ -141,7 +141,7 @@
   const panel = document.createElement('nav');
   panel.className = 'prototypes-menu';
   panel.id = 'prototypeSettingsMenu';
-  panel.setAttribute('aria-label', 'Настройки');
+  panel.setAttribute('aria-label', 'Settings');
   panel.hidden = true;
   document.body.append(panel);
 
@@ -156,7 +156,7 @@
     column.dataset.menuDepth = depth;
     column.setAttribute('aria-labelledby', `${column.id}Title`);
     const back = parentButton
-      ? '<button type="button" class="prototype-menu-back" data-menu-back aria-label="Назад"></button>' : '';
+      ? '<button type="button" class="prototype-menu-back" data-menu-back aria-label="Back"></button>' : '';
     const rows = entries.map(([label, target], index) => {
       if (Array.isArray(target)) {
         return `<li><button type="button" data-menu-branch="${index}" aria-expanded="false"
@@ -214,7 +214,7 @@
       if (wasOpen) return;
       trigger = button;
       const name = button.getAttribute('aria-label');
-      appendLevel(name, name === 'Интеграции' ? integration : settings);
+      appendLevel(name, name === 'Integrations' ? integration : settings);
       panel.setAttribute('aria-label', name);
       panel.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
@@ -245,8 +245,8 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !panel.hidden) close(true);
   });
-  trigger = document.querySelector('[aria-label="Настройки"][data-prototype-menu-toggle]');
-  appendLevel('Настройки', settings);
+  trigger = document.querySelector('[aria-label="Settings"][data-prototype-menu-toggle]');
+  appendLevel('Settings', settings);
   panel.hidden = false;
   trigger.setAttribute('aria-expanded', 'true');
 })();
