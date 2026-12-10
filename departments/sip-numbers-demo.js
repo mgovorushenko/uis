@@ -38,7 +38,23 @@ export function sipDemoLines(numberLists) {
       password: 'Demo-SIP-Line-' + (index + 1),
       direction: index % 11 === 10 ? sipDirections[1] : sipDirections[0],
       outgoing: {fixedPhone: phone, defaultPhone: phone, ...patterns[index % patterns.length]},
-      softphone: index % 5 === 0, softphonePhones: [phone, first].filter((value, position, phones) => phones.indexOf(value) === position),
     };
   }));
+}
+
+const automaticRules = [
+  'Фиксированный для абонента', 'Региональный фиксированный для абонента', 'Региональный случайный', 'Случайный',
+];
+
+export function withSipDemoLines(saved, employees, numberLists) {
+  const rows = saved ?? employees.filter(employee => !employee.external && employee.licenses?.includes('ВАТС')).map((employee, index) => ({
+    id: employee.id, employeeId: employee.id, number: String(4900000 + index).padStart(8, '0'),
+    registered: index % 3 === 0 && index % 5 !== 4,
+    active: index % 5 !== 4, multi: index % 4 !== 3, channels: index % 2 + 1,
+    password: 'Demo-SIP-' + (index + 1), direction: sipDirections[index % 5 === 4 ? 1 : 0],
+    mode: index % 3 === 1 ? 'automatic' : 'fixed', rule: automaticRules[index % automaticRules.length],
+    outgoingPhone: outboundPhones[index % outboundPhones.length],
+  }));
+  const knownIds = new Set(rows.map(row => row.id));
+  return [...rows, ...sipDemoLines(numberLists).filter(row => !knownIds.has(row.id))];
 }

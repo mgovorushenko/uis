@@ -317,6 +317,7 @@ export default function OutgoingNumberLists() {
     const next = current.map(row => changed.has(row.id) ? {...row, phones: changed.get(row.id)} : row);
     if (!commit(next)) return t('Не удалось сохранить изменения');
     setEditingIds([]);
+    setSelected([]);
     setNotice(t('Номера обновлены'));
     return '';
   }

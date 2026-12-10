@@ -2,7 +2,6 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Alert, Button, Checkbox, Icon, Modal, Popup, Radio, RadioGroup, Switch, Table, TextField} from '@comagic/ui';
 import {demoDepartmentDirectory, departmentStorageKey, employeeEmail} from './department-defaults.js';
 import {DirectoryBulkBar, directorySelectionColumn} from './department-list.jsx';
-import {outboundPhones} from './external-pbx-data.js';
 import {Choice, DialLimitCounter, Hint, Notice, OverflowText, formatHint, ico} from './form-controls.jsx';
 import {loadOutgoingNumberLists, normalizeOutgoingLists, outgoingListDirectory, outgoingListsKey,
   sharedOutgoingPhones, validateNumberEdit} from './outgoing-number-lists-data.js';
@@ -12,16 +11,13 @@ import {applyNumberEdit, automaticPhones, otherRegions, outgoingPhoneKey, outgoi
   uniquePhones} from './outgoing-call-rules.js';
 import {editableSipTargets, editSipRegions, excludeCompanyPhone, migrateSipOutgoing, readSavedSipRows, sipDirections as directions,
   sipOutboundEnabled as outboundEnabled, sipStorageKey as storageKey} from './sip-outgoing-rules.js';
-import {sipDemoEmployees, sipDemoLines} from './sip-numbers-demo.js';
+import {sipDemoEmployees, withSipDemoLines} from './sip-numbers-demo.js';
 import {csvExport, xlsxExport} from './virtual-pbx-export.js';
 import './sip-numbers.css';
 
 const title = 'SIP-номера';
 const server = 'pbx.uiscom.ru';
 const port = '5060';
-const automaticRules = [
-  'Фиксированный для абонента', 'Региональный фиксированный для абонента', 'Региональный случайный', 'Случайный',
-];
 const dash = '—';
 const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
 const shortDate = new Intl.DateTimeFormat('ru', {dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Moscow'});
@@ -31,8 +27,6 @@ const directoryOptions = entries => entries.map(({id, name}) => ({value: id, lab
 const demoPassword = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 const ruleLabel = row => outboundEnabled(row) ? outgoingModeLabel(row.outgoing.mode) : dash;
 const outgoingNumber = row => outboundEnabled(row) ? outgoingFallbackPhone(row.outgoing) || dash : dash;
-const managesSoftphone = row => outboundEnabled(row) && row.outgoing.mode === 'fixed' && row.softphone;
-const softphoneNumbers = row => managesSoftphone(row) ? row.softphonePhones.join(', ') || dash : dash;
 const hasSubstitution = row => outboundEnabled(row) && usesAutomaticNumbers(row.outgoing);
 const substitution = row => hasSubstitution(row) ? 'Включена' : dash;
 const substitutionSelectionHint = 'Выберите только номера с включённой автоподменой номеров';
@@ -42,22 +36,8 @@ const statusText = row => row.registered ? 'Зарегистрирован' : '�
 const sipAddress = row => '?sip=' + encodeURIComponent(row.id);
 
 function readRows(employees) {
-  const saved = readSavedSipRows();
-  const demoEmployeeIds = new Set(sipDemoEmployees.map(employee => employee.id));
-  const rows = saved ?? employees.filter(employee => !demoEmployeeIds.has(employee.id)).map((employee, index) => ({
-    id: employee.id, employeeId: employee.id, number: String(4900000 + index).padStart(8, '0'),
-    registered: index % 3 === 0 && index % 5 !== 4,
-    registrations: index % 3 === 0 && index % 5 !== 4 ? demoRegistration : [],
-    active: index % 5 !== 4, multi: index % 4 !== 3, channels: index % 2 + 1,
-    password: 'Demo-SIP-' + (index + 1), direction: directions[index % 5 === 4 ? 1 : 0],
-    mode: index % 3 === 1 ? 'automatic' : 'fixed', rule: automaticRules[index % automaticRules.length],
-    outgoingPhone: outboundPhones[index % outboundPhones.length],
-    softphone: index % 3 === 0,
-    softphonePhones: [outboundPhones[index % outboundPhones.length]],
-  }));
-  const knownIds = new Set(rows.map(row => row.id));
-  const fixtures = sipDemoLines(loadOutgoingNumberLists()).filter(row => !knownIds.has(row.id));
-  return [...rows, ...fixtures].filter(row => !row.deleted).map(({mode, rule, outgoingPhone, substitution, regionRules, ...row}) => ({
+  const rows = withSipDemoLines(readSavedSipRows(), employees.filter(employee => !sipDemoEmployees.includes(employee)), loadOutgoingNumberLists());
+  return rows.filter(row => !row.deleted).map(({mode, rule, outgoingPhone, substitution, regionRules, ...row}) => ({
     ...row, registrations: row.registrations ?? (row.registered ? demoRegistration : []),
     outgoing: normalizeOutgoingLists(migrateSipOutgoing({...row, mode, rule, outgoingPhone, substitution, regionRules})),
   }));
@@ -103,19 +83,18 @@ function SipSwitch({label, visibleLabel = true, ...props}) {
 const multiHint = 'Один SIP-номер можно использовать на нескольких устройствах одновременно.';
 const channelHint = 'Сколько звонков одновременно может принимать SIP-номер.';
 const invalidCallSettings = (row, lists) => outboundEnabled(row) &&
-  (hasOutgoingErrors(row.outgoing, lists) || (managesSoftphone(row) && !row.softphonePhones.length));
+  hasOutgoingErrors(row.outgoing, lists);
 
 function SipCallSettings({form, field, onCopy, rows, numberLists, onListsChange, attempted}) {
   const [copyOpen, setCopyOpen] = useState(false);
   const [source, setSource] = useState('');
-  const phones = uniquePhones([...form.softphonePhones, ...companyPhones()]);
   const lineOptions = rows.filter(row => row.id !== form.id).map(row => ({value: row.id, label: row.number}));
 
   function copySettings() {
     const row = rows.find(row => row.id === source);
     if (!row) return;
-    const {direction, outgoing, softphone, softphonePhones} = row;
-    onCopy({direction, outgoing, softphone, softphonePhones});
+    const {direction, outgoing} = row;
+    onCopy({direction, outgoing});
     setCopyOpen(false);
   }
 
@@ -128,14 +107,6 @@ function SipCallSettings({form, field, onCopy, rows, numberLists, onListsChange,
     <Choice label="Направление связи" value={form.direction} onChange={value => field('direction', value)} options={directions} required/>
     {outboundEnabled(form) && <OutgoingCallRules rules={form.outgoing} attempted={attempted}
       onChange={value => field('outgoing', value)} numberLists={numberLists} onListsChange={onListsChange}/>}
-    {outboundEnabled(form) && form.outgoing.mode === 'fixed' && <>
-      <SipSwitch label="Управление АОН в софтфоне" checked={form.softphone} onChange={value => field('softphone', value)}/>
-      {form.softphone && <>
-        <Choice label="Номера" value={form.softphonePhones} onChange={value => field('softphonePhones', value)} options={phones}
-          multiple search showRequired error={attempted && !form.softphonePhones.length ? 'Выберите хотя бы один номер' : undefined}/>
-        <Notice>Сотрудник сможет выбрать один из этих номеров для исходящего звонка в софтфоне UIS.</Notice>
-      </>}
-    </>}
     {copyOpen && <Modal visible title="Скопировать настройки SIP-номера" width={420}
       onCancel={() => setCopyOpen(false)} onOk={copySettings} okText="Скопировать" cancelText="Отменить"
       okButtonProps={{disabled: !source}}>
@@ -153,7 +124,7 @@ const massActions = {
 
 function SipBulkSettings({type, selected, rows, ownerName, numberLists, onListsChange, onCancel, onSave}) {
   const [form, setForm] = useState(() => ({
-    channels: 2, multi: true, direction: directions[0], softphone: false, softphonePhones: [],
+    channels: 2, multi: true, direction: directions[0],
     outgoing: normalizeOutgoingLists({mode: 'fixed', scope: 'all', fixedPhone: '', defaultPhone: ''}),
   }));
   const [attempted, setAttempted] = useState(false);
@@ -167,9 +138,9 @@ function SipBulkSettings({type, selected, rows, ownerName, numberLists, onListsC
       requestAnimationFrame(() => body.current?.querySelector('.cmgui-select-error')?.scrollIntoView({block: 'center'}));
       return;
     }
-    const {direction, outgoing, softphone, softphonePhones} = form;
+    const {direction, outgoing} = form;
     const patch = type !== 'aon' ? {[type]: form[type]}
-      : outboundEnabled(form) ? {direction, outgoing, softphone, softphonePhones} : {direction};
+      : outboundEnabled(form) ? {direction, outgoing} : {direction};
     onSave(patch, setError);
   }
 
@@ -355,7 +326,7 @@ export default function SipNumbers() {
   const extension = row => ownerById.get(row.employeeId)?.number || dash;
   const display = {
     registered: statusText, number: row => row.number, employee: ownerName, extension, rule: ruleLabel,
-    outgoing: outgoingNumber, softphone: softphoneNumbers, substitution,
+    outgoing: outgoingNumber, substitution,
     channels: row => row.channels, multi: row => row.multi ? 'Включена' : 'Выключена',
     direction: row => row.direction, active: row => row.active ? 'Активен' : 'Отключён',
   };
@@ -503,7 +474,6 @@ export default function SipNumbers() {
     {key: 'extension', title: 'Внутренний номер', width: 112},
     {key: 'rule', title: 'Правило исходящих звонков', width: 164},
     {key: 'outgoing', title: 'Номер при исходящем звонке', width: 158},
-    {key: 'softphone', title: 'Управление номером для исходящего вызова в софтфоне', width: 220},
     {key: 'substitution', title: 'Автоматическая подстановка номеров', width: 198},
     {key: 'channels', title: 'Канальность', width: 112, render: row =>
       <SipTableChannels number={row.number} value={row.channels}

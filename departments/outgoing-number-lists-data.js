@@ -1,3 +1,4 @@
+import {sipDemoEmployees, withSipDemoLines} from './sip-numbers-demo.js';
 import {readSavedSipRows, sipOutboundEnabled, sipStorageKey} from './sip-outgoing-rules.js';
 import {applyNumberEdit, outgoingListIds, outgoingPhoneKey, regionNames, uniquePhones} from './outgoing-call-rules.js';
 import {demoDepartmentDirectory, demoEmployees, departmentStorageKey} from './department-defaults.js';
@@ -103,10 +104,15 @@ export function normalizeOutgoingLists(rules) {
   };
 }
 
-export function outgoingListDirectory() {
+function readDepartmentDirectory(storage = localStorage) {
   let saved;
-  try { saved = JSON.parse(localStorage.getItem(departmentStorageKey)); } catch {}
-  const companyEmployees = (saved?.employees ?? demoEmployees).filter(employee => !employee.external);
+  try { saved = JSON.parse(storage.getItem(departmentStorageKey)); } catch {}
+  return saved ?? {employees: demoEmployees, departments: demoDepartmentDirectory};
+}
+
+export function outgoingListDirectory() {
+  const saved = readDepartmentDirectory();
+  const companyEmployees = (saved.employees ?? demoEmployees).filter(employee => !employee.external);
   const employees = new Map(companyEmployees.map(({id, name}) => [id, name]));
   for (const employee of externalPbxEmployees()) employees.set(employee.id, employee.description || employee.extension);
   const departments = new Map((saved?.departments ?? demoDepartmentDirectory)
@@ -115,7 +121,13 @@ export function outgoingListDirectory() {
   return {employees, departments, companyEmployees};
 }
 
-export function outgoingListReferences(pbx = loadPbx({empty: false}), sip = readSavedSipRows() ?? []) {
+function sipRowsUsingLists(storage, lists) {
+  const {employees = demoEmployees} = readDepartmentDirectory(storage);
+  return withSipDemoLines(readSavedSipRows(storage), employees, lists);
+}
+
+export function outgoingListReferences(pbx = loadPbx({empty: false}),
+  sip = sipRowsUsingLists(localStorage, loadOutgoingNumberLists())) {
   const references = new Map();
   function add(rules, link) {
     for (const id of new Set(outgoingListIds(rules).filter(Boolean))) {
@@ -127,7 +139,10 @@ export function outgoingListReferences(pbx = loadPbx({empty: false}), sip = read
     if (method !== 'SIP-URI') add(outgoing, {id, name, href: '../external-pbx/?pbx=' + encodeURIComponent(id)});
   }
   for (const line of sip.filter(sipOutboundEnabled)) {
-    add(line.outgoing, {id: 'sip-' + line.id, name: 'SIP ' + line.number, href: '../sip-numbers/?sip=' + encodeURIComponent(line.id)});
+    const employee = sipDemoEmployees.find(({id}) => id === line.employeeId);
+    const number = 'SIP ' + line.number;
+    add(line.outgoing, {id: 'sip-' + line.id, name: employee ? employee.name + ' (' + number + ')' : number,
+      href: '../sip-numbers/?sip=' + encodeURIComponent(line.id)});
   }
   return references;
 }
@@ -138,7 +153,7 @@ export function deleteOutgoingNumberLists(ids, replacements, {empty = false, sto
   const remaining = lists.filter(list => !removing.has(list.id));
   const eligible = new Set(remaining.filter(list => list.phones.length).map(list => list.id));
   const pbx = loadPbx({empty: false, storage});
-  const sip = readSavedSipRows(storage) ?? [];
+  const sip = sipRowsUsingLists(storage, lists);
   const references = outgoingListReferences(pbx, sip);
   if (ids.some(id => references.has(id) && !eligible.has(replacements[id]))) return null;
 

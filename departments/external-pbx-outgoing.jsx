@@ -75,10 +75,10 @@ function hasValidLists(ids, validIds) {
   return Boolean(ids?.length && ids.every(id => validIds.has(id)));
 }
 
-export function RuleSelect({label, placeholder = label, value, options, onChange, multiple, width = 340, error, required = false, ...props}) {
+export function RuleSelect({label, placeholder = label, value, options, onChange, multiple, width = 340, error, invalid = false, required = false, ...props}) {
   return <Select label={label} placeholder={placeholder} value={value || undefined} width={width}
     mode={multiple ? 'multiple' : undefined} search={multiple} autoSorting={false} clearable={false} required={required}
-    validation={error ? 'error' : undefined} notificationText={error ? formatHint(error) : undefined}
+    validation={invalid || error ? 'error' : undefined} notificationText={error ? formatHint(error) : undefined}
     onChange={value => onChange(value ?? (multiple ? [] : ''))} {...props}>
     {options.map(option => {
       const {value, label, disabled} = typeof option === 'string' ? {value: option, label: option} : option;
@@ -219,7 +219,7 @@ export default function OutgoingCallRules({rules, onChange, attempted, allowTrun
       options={choices.map(([value, item]) => ({value, label: item.label}))}
       onChange={value => field('mode', value)}/>
     {mode === 'fixed' && <RuleSelect label="Фиксированный номер" value={fixedPhone} options={phones}
-      error={attempted && !fixedPhone ? 'Выберите номер' : undefined} onChange={value => field('fixedPhone', value)}/>}
+      invalid={attempted && !fixedPhone} onChange={value => field('fixedPhone', value)}/>}
     {rule.hint && <Notice blue>{rule.hint}</Notice>}
     {showScopes && <>
       <RuleSelect label={scopeLabels[`${mode}:${scope}`] ?? 'Какие номера можно показывать клиенту'}
