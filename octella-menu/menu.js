@@ -245,8 +245,4 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !panel.hidden) close(true);
   });
-  trigger = document.querySelector('[aria-label="Settings"][data-prototype-menu-toggle]');
-  appendLevel('Settings', settings);
-  panel.hidden = false;
-  trigger.setAttribute('aria-expanded', 'true');
 })();

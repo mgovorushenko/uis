@@ -4,7 +4,7 @@
 @font-face{font-family:Roboto;src:url("../tags/assets/fonts/roboto-v18-cyrillic_cyrillic-ext_latin-ext_latin-700.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{--rail-width:212px;--cmgui-color-bg-accent-opacity:#f2f0ff;--cmgui-color-border-success:#7060df;--cmgui-color-bg-main-gray-light:#f1f1f3;--cmgui-color-text-primary:#3d3d3d;--cmgui-color-border-secondary:#ededed}
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:var(--cmgui-color-text-primary);font:14px/20px Roboto,Arial,sans-serif}
+body{margin:0;background:#f2f2f2;color:var(--cmgui-color-text-primary);font:14px/20px Roboto,Arial,sans-serif}
 body .prototype-rail{width:var(--rail-width);padding:12px 8px 8px;align-items:stretch;border-right:1px solid #ededed}
 body .prototype-rail-stack{position:relative;justify-items:stretch}
 body .prototype-rail-logo{display:flex;align-items:center;gap:6px;height:40px;margin:0 4px 12px;font-size:17px;font-weight:500}
