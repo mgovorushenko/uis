@@ -1,7 +1,7 @@
 import React, {Fragment, useEffect, useState} from 'react';
 import {Button, Icon, Tab, Table, Tabs, Tag, TextField, Typography} from '@comagic/ui';
 import {Choice, Hint, formatHint, ico} from './form-controls.jsx';
-import {DirectoryBulkBar, DirectoryFilterButton, DirectoryRowActions, UsageLinks, directorySelectionColumn} from './department-list.jsx';
+import {DirectoryBulkBar, DirectoryFilterButton, DirectoryRowActions, UsageLinks, directorySelectionColumn, notifyBulkSuccess} from './department-list.jsx';
 import {ExternalDeleteDialog, PbxStatus} from './external-directory-controls.jsx';
 import {externalDirectoryReferences, mergeExternalReferences} from './external-directory-references.js';
 import ExternalPbxForm, {pbxIcon} from './external-pbx-form.jsx';
@@ -44,7 +44,8 @@ export default function ExternalPbx() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [selection, setSelection] = useState([]);
-  const [remove, setRemove] = useState([]);
+  const [deletion, setDeletion] = useState(null);
+  const remove = deletion?.ids ?? [];
   const [toast, setToast] = useState(takeCreationNotice);
   const references = externalDirectoryReferences(rows.flatMap(pbxRecipients));
   const usedBy = row => mergeExternalReferences(pbxRecipients(row), references);
@@ -80,7 +81,7 @@ export default function ExternalPbx() {
     window.scrollTo(0, 0);
   }
 
-  function persist(next, message) {
+  function persist(next, message = '') {
     try {
       storePbx(next);
       setRows(next);
@@ -116,10 +117,11 @@ export default function ExternalPbx() {
     const employees = deleting.flatMap(pbxRecipients);
     if (mergeExternalReferences(employees, externalDirectoryReferences(employees)).length) return;
     const next = rows.filter(item => !remove.includes(item.id));
-    if (persist(next, remove.length > 1 ? 'Связи со сторонними АТС удалены' : 'Связь со сторонней АТС удалена')) {
-      setSelection(current => current.filter(id => !remove.includes(id)));
-      setRemove([]);
-    }
+    const message = remove.length > 1 ? 'Связи со сторонними АТС удалены' : 'Связь со сторонней АТС удалена';
+    if (!persist(next, deletion.bulk ? '' : message)) return;
+    setSelection(current => deletion.bulk ? [] : current.filter(id => !remove.includes(id)));
+    setDeletion(null);
+    if (deletion.bulk) notifyBulkSuccess(message);
   }
 
   const search = normalizeSearch(query);
@@ -163,7 +165,7 @@ export default function ExternalPbx() {
       }},
     {title: 'Где используется', key: 'usage', width: '24%', render: (_, row) => <UsageLinks references={usedBy(row)}/>},
     {key: 'actions', width: 72, fixed: 'right', onHeaderCell: () => ({'aria-label': 'Действия'}),
-      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => openForm(row)} onDelete={() => setRemove([row.id])}/>},
+      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => openForm(row)} onDelete={() => setDeletion({ids: [row.id], bulk: false})}/>},
   ];
   const connectButton = <Button prefix={localIcon('connect-add')} onClick={() => location.assign(createUrl)}>{connectLabel}</Button>;
 
@@ -192,7 +194,7 @@ export default function ExternalPbx() {
         <div className="pbx-table">
           {selection.length > 0 && <DirectoryBulkBar count={selection.length}>
             <Button theme="error" type="outline" size="extrasmall" prefix={<Icon component="Delete16"/>}
-              onClick={() => setRemove(selection)}>Удалить выбранные</Button>
+              onClick={() => setDeletion({ids: selection, bulk: true})}>Удалить выбранные</Button>
           </DirectoryBulkBar>}
           <Table data={pageRows} columns={columns}
             rowKey="id" isBgWhite isFixedRowHeight noData="Ничего не найдено"
@@ -212,7 +214,7 @@ export default function ExternalPbx() {
       affected={affected} warning={deleting.length > 1 ? 'Сторонние АТС используются в настройках' : 'Сторонняя АТС используется в настройках'}
       instruction={deleting.length > 1 ? 'Чтобы удалить связи со сторонними АТС, сначала удалите их из всех связанных настроек.'
         : 'Чтобы удалить связь со сторонней АТС, сначала удалите её из всех связанных настроек.'}
-      onCancel={() => setRemove([])} onConfirm={deleteRows}/>}
+      onCancel={() => setDeletion(null)} onConfirm={deleteRows}/>}
     {toast && <div className="pbx-toast" role="status">
       {!toast.startsWith('Не удалось') && <span className="pbx-toast-icon">{localIcon('checked')}</span>}
       {toast}

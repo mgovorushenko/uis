@@ -1,6 +1,6 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Alert, Button, Checkbox, Icon, List, Modal, Select, Tab, Table, Tabs, TextField} from '@comagic/ui';
+import {Alert, Button, Checkbox, Icon, List, Modal, Select, Tab, Table, Tabs, TextField, notification} from '@comagic/ui';
 import {Hint as Tooltip, OverflowText, formatHint} from './form-controls.jsx';
 import {groupNumberOwner, pbxNumberOwners} from './external-pbx-data.js';
 
@@ -100,6 +100,10 @@ export function DirectoryOptionCreate({children, onClick}) {
   return <button type="button" className="directory-option-create" onClick={onClick}>
     <Icon component="Add20"/>{children}
   </button>;
+}
+
+export function notifyBulkSuccess(title) {
+  notification.success({title, placement: 'topRight'});
 }
 
 export function DirectoryBulkBar({count, children, fixedHeader = false, t = String}) {
@@ -220,7 +224,8 @@ export default function DepartmentList({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [selected, setSelected] = useState([]);
-  const [deletingIds, setDeletingIds] = useState([]);
+  const [deletion, setDeletion] = useState(null);
+  const deletingIds = deletion?.ids ?? [];
   const [assigning, setAssigning] = useState(false);
 
   const activeTab = tabs[tab];
@@ -276,9 +281,9 @@ export default function DepartmentList({
   }
 
   function confirmDeletion(rows, replacements) {
-    if (!onDelete(rows, replacements)) return;
-    setSelected(current => current.filter(id => !deletingIds.includes(id)));
-    setDeletingIds([]);
+    if (!onDelete(rows, replacements, deletion.bulk)) return;
+    setSelected(current => deletion.bulk ? [] : current.filter(id => !deletingIds.includes(id)));
+    setDeletion(null);
   }
 
 
@@ -345,7 +350,7 @@ export default function DepartmentList({
     {
       key: 'actions', width: 72, fixed: 'right',
       onHeaderCell: () => ({'aria-label': 'Действия'}),
-      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => onEdit(row)} onDelete={() => setDeletingIds([row.id])}/>,
+      render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => onEdit(row)} onDelete={() => setDeletion({ids: [row.id], bulk: false})}/>,
     },
   ].map(column => ({...column, sortOrder: sort.key === column.key && sort.order}));
 
@@ -399,7 +404,7 @@ export default function DepartmentList({
               {company && <Button theme="secondary" type="outline" size="extrasmall"
                 onClick={() => setAssigning(true)}>Назначить руководителя</Button>}
               <Button theme="error" type="outline" size="extrasmall" prefix={<Icon component="Delete16"/>}
-                onClick={() => setDeletingIds(selected)}>Удалить выбранные</Button>
+                onClick={() => setDeletion({ids: selectedRows.map(row => row.id), bulk: true})}>Удалить выбранные</Button>
             </DirectoryBulkBar>}
             <Table
               data={visible} columns={columns} rowKey="id" isBgWhite isFixedRowHeight noData="Нет данных"
@@ -411,7 +416,7 @@ export default function DepartmentList({
         </>
       )}
       {!!deleteRows.length && <DeleteDepartmentDialog rows={deleteRows} departments={departmentsInTab}
-        references={references} onCancel={() => setDeletingIds([])} onConfirm={confirmDeletion}/>}
+        references={references} onCancel={() => setDeletion(null)} onConfirm={confirmDeletion}/>}
       {assigning && <AssignManagerDialog rows={selectedRows} managers={managers} onCancel={() => setAssigning(false)}
         onConfirm={(ids, manager) => {if (onAssignManager(ids, manager)) {setAssigning(false); setSelected([]);}}}/>}
     </>

@@ -1,13 +1,14 @@
 import React, {useRef, useState} from 'react';
 import {Button, Checkbox, Icon, Modal, Popup, Switch, TextField, Typography} from '@comagic/ui';
-import {Choice, DialLimitCounter, Hint as Tooltip, Notice, NumberWithOwner, OverflowText, PercentCounter, equalShares, formatHint, ico} from './form-controls.jsx';
+import {Choice, DialLimitCounter, Hint as Tooltip, Notice, NumberWithOwner, OverflowText, PercentCounter, equalShares, formatHint, ico, recipientShares} from './form-controls.jsx';
 import DialingPreview from './dialing-preview.jsx';
+import DialingStatistics from './dialing-statistics.jsx';
+import {dialingModes, dialingStatisticsHint, usesDialingPercentages, usesDialingStatistics} from './dialing-modes.js';
+import CallAvailability from './call-availability.jsx';
 import {groupNumberOwner, loadPbx, pbxDialTargets, pbxNumberOwners} from './external-pbx-data.js';
 import './group-form.css';
 
-const modes = [
-  'По приоритету', 'Одновременно на все', 'По очереди', 'Равномерно', 'По процентам', 'Веерный обзвон',
-];
+const modes = dialingModes('Одновременно на все');
 const sources = [
   'Все номера сотрудников', 'SIP-номера сотрудников', 'SIM-карты сотрудников', 'Доп. номера сотрудников',
   'Все сторонние АТС', 'SIP-логины', 'SIP-транки', 'SIP-URI',
@@ -34,21 +35,22 @@ function isExternalSource(source) {
 export function blankGroup() {
   return {
     id:null, kind:'group', name:'', extension:'', members:[], numberRecipients:[],
-    mode:'Одновременно на все', time:defaultSeconds, disabledNumbers:[], interval:'5', numberDialLimit:availableNumberLines, criterion:'Количество звонков', period:'1', unit:'ч', missed:true, shares:{},
+    mode:'Одновременно на все', time:defaultSeconds, disabledNumbers:[], interval:'5', numberDialLimit:availableNumberLines,  period:'1', unit:'ч', missed:true, shares:{},
   };
-}
-
-function usesStatistics(form) {
-  return form.mode==='Равномерно' || form.mode==='По процентам';
 }
 
 function enabledNumbers(form) {
   return form.numberRecipients.filter(row => !form.disabledNumbers?.includes(row.id));
 }
 
+export function savedGroupShares(form) {
+  return recipientShares(enabledNumbers(form), form.shares);
+}
+
 function percentageError(form, active = enabledNumbers(form)) {
-  if (form.mode!=='По процентам' || !active.length) return '';
-  const percentages = active.map(row=>Number(form.shares[row.id]));
+  if (!usesDialingPercentages(form) || !active.length) return '';
+  const shares = recipientShares(active, form.shares);
+  const percentages = active.map(row=>Number(shares[row.id]));
   if (percentages.some(value=>!Number.isInteger(value)||value<1||value>100)) {
     return 'Укажите для каждого номера значение от 1 до 100%.';
   }
@@ -58,11 +60,12 @@ function percentageError(form, active = enabledNumbers(form)) {
 
 export function validGroup(form) {
   return Boolean(form.name.trim()) && (!form.numberRecipients.length ||
-    (/^0*[1-9]\d*$/.test(form.time) && !percentageError(form) && (!usesStatistics(form) || Number(form.period)>=1)));
+    (/^0*[1-9]\d*$/.test(form.time) && !percentageError(form) && (!usesDialingStatistics(form.mode) || Number(form.period)>=1)));
 }
 
 function modeDescription(form) {
-  const count = form.criterion==='Количество звонков';
+  const statisticsHint = dialingStatisticsHint(form, true);
+  if (statisticsHint) return statisticsHint;
   switch (form.mode) {
     case 'По приоритету':
       return 'Звонок сначала поступает на первый номер в списке. Если по нему не ответят за указанное для него время, система позвонит на следующий. Чтобы изменить порядок, перетащите номера в списке.';
@@ -70,14 +73,6 @@ function modeDescription(form) {
       return 'Звонок поступает одновременно на номера с начала списка. Чтобы изменить порядок, перетащите номера.';
     case 'По очереди':
       return 'Каждый новый звонок поступает на следующий номер в списке. После последнего номера очередь начинается с первого. Чтобы изменить порядок, перетащите номера в списке.';
-    case 'Равномерно':
-      return count
-        ? 'Звонок поступает на номер с наименьшим числом звонков за выбранный период'
-        : 'Звонок поступает на номер с наименьшей суммарной длительностью звонков за выбранный период';
-    case 'По процентам':
-      return count
-        ? 'Звонки распределяются так, чтобы доля звонков на каждый номер за выбранный период соответствовала заданному проценту.'
-        : 'Звонки распределяются так, чтобы доля суммарной длительности звонков на каждый номер за выбранный период соответствовала заданному проценту.';
     case 'Веерный обзвон':
       return 'Звонок сначала поступает на первый номер. Пока никто не ответил, через заданный интервал система начинает звонить на следующий номер и продолжает дозвон на предыдущие в пределах их времени дозвона. Чтобы изменить порядок, перетащите номера в списке.';
   }
@@ -169,6 +164,13 @@ function directoryEntries(employees, source, query) {
     groups.get(groupId).rows.push(row);
   }
   return [...groups.values()];
+}
+
+export function groupCallOptions(rows, employees) {
+  const recipients = rows.length ? rows : [...new Map([sources[0], sources[4]]
+    .flatMap(source => directoryEntries(employees, source, '').flatMap(group => group.rows))
+    .map(row => [row.id, row])).values()];
+  return recipients.map(row => ({value: row.id, label: describeNumber(row)}));
 }
 
 function NumberSourceSelect({value, onChange}) {
@@ -300,7 +302,9 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
   const active = enabledNumbers(form);
   const ownerById = pbxNumberOwners();
   const employeeById = new Map(employees.map(employee => [employee.id, employee]));
-  const percentages=form.mode==='По процентам';
+  const statistics = usesDialingStatistics(form.mode);
+  const percentages = usesDialingPercentages(form);
+  const shares = recipientShares(active, form.shares);
   const fan=form.mode==='Веерный обзвон';
   const simultaneous=form.mode==='Одновременно на все';
   const limitsConcurrency=fan||simultaneous;
@@ -348,13 +352,14 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
       <h2>Список номеров</h2>
       {!!rows.length&&<>
         <div className="controls department-routing">
-          <Choice width={200} label="Порядок дозвона" value={form.mode} onChange={value=>update('mode',value)} options={modes} required/>
-          <TextField label="Дозвон, сек" placeholder="Например, 30" inputMode="numeric" width={132} required
+          <Choice width={226} label="Порядок дозвона" value={form.mode} onChange={value=>update('mode',value)} options={modes} required/>
+          <TextField label="Дозвон, сек" placeholder="30" inputMode="numeric" width={106}
             value={form.time} validation={attempt&&!/^0*[1-9]\d*$/.test(form.time)?'error':undefined}
-            onChange={event=>update('time',event.target.value.replace(/\D/g,''))}/>
-          <DialingPreview mode={form.mode}/>
+            onChange={event=>update('time',event.target.value.replace(/\D/g,''))}
+            onBlur={event=>{if (Number(event.currentTarget.value)<1) update('time','1');}}/>
+          <DialingPreview mode={form.mode} percentage={percentages}/>
         </div>
-        <Notice>{modeDescription(form)}</Notice>
+        {statistics ? <DialingStatistics form={form} update={update} numbers/> : <Notice>{modeDescription(form)}</Notice>}
         {limitsConcurrency&&active.length>0&&<div className={`controls capacity group-dial-capacity ${fan?'has-interval':'is-simultaneous'}`}>
           {fan&&<Choice label="Звонить следующему через" value={form.interval} onChange={value=>update('interval',value)}
             options={['5','10','15','20','30'].map(value=>({value,label:value+' сек'}))} width="100%" required/>}
@@ -379,22 +384,6 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
             {formatHint(`Звонок поступит только на ${numberDialLimit===1?'первый номер':`первые ${numberDialLimit}`} из ${active.length} номеров`)}
           </span>}
         </div>}
-        {usesStatistics(form)&&<>
-          <div className="controls statistics">
-            <Choice label="Учитывать" value={form.criterion} onChange={value=>update('criterion',value)}
-              options={['Количество звонков','Длительность звонков']} required/>
-            <div className="statistics-period">
-              <span>За период</span>
-              <TextField type="number" placeholder="—" width={64} min={1} value={form.period}
-                validation={Number(form.period)<1?'error':undefined} onChange={event=>update('period',event.target.value)}/>
-              <Choice value={form.unit} onChange={value=>update('unit',value)} width={120} required
-                options={[{value:'ч',label:'Часы'},{value:'дн.',label:'Дни'},{value:'мес.',label:'Месяцы'}]}/>
-            </div>
-          </div>
-          {form.criterion==='Количество звонков'&&<div className="statistics-checkbox">
-            <Checkbox label="Учитывать пропущенные звонки" checked={form.missed} onChange={()=>update('missed',!form.missed)}/>
-          </div>}
-        </>}
         <div className="table-wrap group-numbers-table">
           <table>
             <colgroup>
@@ -426,8 +415,8 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
                   onChange={enabled=>setParticipation(row.id,enabled)}/></span>
               </Tooltip></td>
               {percentages&&<td className="percent-cell">
-                {!form.disabledNumbers?.includes(row.id) ? <PercentCounter name={row.number} value={form.shares[row.id]??''}
-                  onChange={value=>update('shares',{...form.shares,[row.id]:value})}/> : '—'}
+                {!form.disabledNumbers?.includes(row.id) ? <PercentCounter name={row.number} value={shares[row.id]??''}
+                  onChange={value=>update('shares',{...shares,[row.id]:value})}/> : '—'}
               </td>}
               <td><button type="button" className="icon-button" aria-label={`Удалить номер ${row.number}`}
                 onClick={()=>setNumbers(rows.filter(item=>item.id!==row.id))}>{ico('delete_20')}</button></td>
@@ -440,6 +429,8 @@ export default function GroupForm({form,setForm,employees,attempt,onSave,onCance
         <Button theme="secondary" type="outline" prefix={ico('add_20')} onClick={()=>setPicker(true)}>Добавить номер</Button>
       </div>
     </section>
+    <CallAvailability value={form.callAvailability} onChange={value=>update('callAvailability',value)}
+      options={groupCallOptions(rows, employees)} numbers attempt={attempt}/>
     <footer><Button onClick={onSave}>Сохранить</Button><Button theme="secondary" type="outline" onClick={onCancel}>Отменить</Button></footer>
     {picker&&<NumberPicker employees={employees} existing={rows} onClose={()=>setPicker(false)}
       onAdd={numbers=>{setNumbers(numbers);setPicker(false);}}/>}

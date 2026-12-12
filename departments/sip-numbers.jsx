@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Alert, Button, Checkbox, Icon, Modal, Popup, Radio, RadioGroup, Switch, Table, TextField} from '@comagic/ui';
 import {demoDepartmentDirectory, departmentStorageKey, employeeEmail} from './department-defaults.js';
-import {DirectoryBulkBar, directorySelectionColumn} from './department-list.jsx';
+import {DirectoryBulkBar, directorySelectionColumn, notifyBulkSuccess} from './department-list.jsx';
 import {Choice, DialLimitCounter, Hint, Notice, OverflowText, formatHint, ico} from './form-controls.jsx';
 import {loadOutgoingNumberLists, normalizeOutgoingLists, outgoingListDirectory, outgoingListsKey,
   sharedOutgoingPhones, validateNumberEdit} from './outgoing-number-lists-data.js';
@@ -434,8 +434,13 @@ export default function SipNumbers() {
       }
       return changed.size ? current.map(row => changed.has(row.id) ? {...row, outgoing: changed.get(row.id)} : row)
         : 'Номера для автоподмены не изменились';
-    }, 'Номера для автоподмены обновлены', value => {error = value;});
-    if (ok) setBulkEditing(false);
+    }, undefined, value => {error = value;});
+    if (ok) {
+      setBulkEditing(false);
+      setSelected([]);
+      setNotice('');
+      notifyBulkSuccess('Номера для автоподмены обновлены');
+    }
     return error;
   }
   function saveBulkSettings(values, onError) {
@@ -446,7 +451,12 @@ export default function SipNumbers() {
         return 'Проверьте настройки исходящих звонков';
       }
       return current.map(row => ids.has(row.id) ? {...row, ...values} : row);
-    }, massActions[action.type].message, onError)) setAction(null);
+    }, undefined, onError)) {
+      setAction(null);
+      setSelected([]);
+      setNotice('');
+      notifyBulkSuccess(massActions[action.type].message);
+    }
   }
 
   function confirmDeleteSip() {
@@ -507,6 +517,11 @@ export default function SipNumbers() {
     try {
       if (format === 'csv') csvExport(data, {name: title, columns});
       else await xlsxExport(data, {name: title, columns, sheetName: title});
+      if (selectedIds.length) {
+        setSelected([]);
+        setNotice('');
+        notifyBulkSuccess('SIP-номера выгружены');
+      }
     } catch {
       setNotice('Не удалось выгрузить SIP-номера');
     }

@@ -3,8 +3,10 @@ import {createRoot} from 'react-dom/client';
 import {ConfigProvider, Button, TextField, Checkbox, Modal, Switch, Typography} from '@comagic/ui';
 import '@comagic/ui/styles.css';
 import {Headphones20, Message16, Message20, VirtualPbx16, VirtualPbx20} from '@comagic/ui/lib/icons/comagic/index.js';
-import DepartmentList from './department-list.jsx';
+import DepartmentList, {notifyBulkSuccess} from './department-list.jsx';
 import DialingPreview from './dialing-preview.jsx';
+import DialingStatistics from './dialing-statistics.jsx';
+import {dialingModes, dialingStatisticsHint, migrateDialingMode, usesDialingPercentages, usesDialingStatistics} from './dialing-modes.js';
 import ExternalEmployees from './external-employees.jsx';
 import ExternalPbx from './external-pbx.jsx';
 import OutgoingNumberLists from './outgoing-number-lists.jsx';
@@ -15,20 +17,21 @@ import SimpleScenarioPage from './simple-call-scenario.jsx';
 import ScenarioTypeModal from './scenario-type-modal.jsx';
 import IncomingScenarioList from './incoming-scenario-list.jsx';
 import {externalPbxEmployees} from './external-pbx-data.js';
-import {demoDepartmentDirectory, demoEmployees as seed, demoExternalPbx, departmentStorageKey as storageKey, withDemoPbxGroups} from './department-defaults.js';
-import GroupForm, {blankGroup, validGroup} from './group-form.jsx';
-import {Choice, DialLimitCounter, Hint as Tooltip, Notice, PercentCounter, equalShares, formatHint, ico} from './form-controls.jsx';
+import {demoDepartmentDirectory, demoEmployees as seed, demoExternalPbx, departmentStorageKey as storageKey, withCallPauseExamples, withDemoPbxGroups} from './department-defaults.js';
+import GroupForm, {blankGroup, groupCallOptions, savedGroupShares, validGroup} from './group-form.jsx';
+import CallAvailability, {prepareCallAvailability} from './call-availability.jsx';
+import {Choice, DialLimitCounter, Hint as Tooltip, Notice, PercentCounter, equalShares, formatHint, ico, recipientShares} from './form-controls.jsx';
 import {directoryReferences, replaceDirectoryReferences, seedDirectoryReferences} from './scenario-references.js';
 import './styles.css';
 import './list.css';
 import './dialing-preview.css';
 
-const modes=['По приоритету','Одновременно всем','По очереди','Равномерно','По процентам','Веерный обзвон'];
+const modes = dialingModes('Одновременно всем');
 const employeeSources = ['Сотрудники компании', 'Внешние сотрудники'];
 const demoManagerIds = new Set(['1', '2', '4', '5']);
 const canReceiveCalls = employee => Boolean(employee.external) || employee.licenses.includes('ВАТС');
 const availableLines = 3;
-const blank=()=>({id:null,name:'',members:[],mode:modes[0],time:'15',interval:'5',max:availableLines,criterion:'Количество звонков',period:'1',unit:'ч',missed:true,manager:'',extension:'',shares:{}});
+const blank=()=>({id:null,name:'',members:[],mode:modes[0],time:'15',interval:'5',max:availableLines,period:'1',unit:'ч',missed:true,manager:'',extension:'',shares:{}});
 const demoDepartments = demoDepartmentDirectory.map(department=>({...blank(), ...department}));
 
 function departmentRoute(departments) {
@@ -41,7 +44,8 @@ function departmentRoute(departments) {
 
 function initial() {
  try {
-  const data = withDemoPbxGroups(JSON.parse(localStorage.getItem(storageKey)) ?? {employees:seed,departments:demoDepartments});
+  const saved = JSON.parse(localStorage.getItem(storageKey)) ?? {employees:seed,departments:demoDepartments};
+  const data = withCallPauseExamples(withDemoPbxGroups(saved));
   const employees = data.employees.map(employee =>
    employee.external ? {
     ...employee,
@@ -49,8 +53,9 @@ function initial() {
     external:employee.id==='3'&&employee.external==='Внешняя АТС' ? demoExternalPbx : employee.external,
    } : employee
   );
-  const departments = data.departments.map(d=>d.kind==='group' ? {...blankGroup(), time:d.numberRecipients?.find(row=>Number(row.seconds)>0)?.seconds ?? '30', ...d}
-   : {...d,mode:d.mode==='По кругу'?'По очереди':d.mode==='Одновременно'?'Одновременно всем':d.mode});
+  const departments = data.departments.map(d=>migrateDialingMode(d.kind==='group'
+   ? {...blankGroup(), time:d.numberRecipients?.find(row=>Number(row.seconds)>0)?.seconds ?? '30', ...d}
+   : {...blank(),...d,mode:d.mode==='По кругу'?'По очереди':d.mode==='Одновременно'?'Одновременно всем':d.mode ?? modes[0]}));
   return {...data, employees, departments};
  } catch {
   return {employees:seed,departments:[]};
@@ -125,6 +130,9 @@ function App(){
   .map(employee => ({value:employee.id, label:employee.name, disabled:!demoManagerIds.has(employee.id)}));
  const external = form.kind==='external';
  const routingEmployees = external ? (form.numberRecipients ?? []) : employees.filter(canReceiveCalls);
+ const callOptions = external ? groupCallOptions(routingEmployees, directoryEmployees)
+  : (routingEmployees.length ? routingEmployees : directoryEmployees.filter(canReceiveCalls))
+   .map(({id, name}) => ({value:id, label:name}));
  const disabledMembers = form.disabledMembers ?? [];
  const callParticipants = routingEmployees.filter(employee=>!disabledMembers.includes(employee.id));
  const others = external ? [] : employees.filter(employee=>!canReceiveCalls(employee));
@@ -139,11 +147,9 @@ function App(){
   employee.name.toLowerCase().includes(query.toLowerCase())
  );
  const ordered = limitsConcurrency || ['По приоритету','По очереди'].includes(form.mode);
- const byPercentage = form.mode==='По процентам';
- const stat = form.mode==='Равномерно' || byPercentage;
- const storedShares = form.shares ?? {};
- const shares = callParticipants.every(employee=>Object.hasOwn(storedShares,employee.id))
-  ? storedShares : equalShares(callParticipants);
+ const byPercentage = usesDialingPercentages(form);
+ const stat = usesDialingStatistics(form.mode);
+ const shares = recipientShares(callParticipants, form.shares);
  const total = callParticipants.reduce((sum,employee)=>sum+Number(shares[employee.id]),0);
  const invalidShare = callParticipants.some(employee=>{
   const share = Number(shares[employee.id]);
@@ -246,10 +252,19 @@ function App(){
   return true;
  }
 
+ function callAvailabilityForSave(options) {
+  const settings = prepareCallAvailability(form.callAvailability, options);
+  if (settings === null) document.getElementById('call-availability')?.scrollIntoView({block:'start', behavior:'smooth'});
+  return settings;
+ }
+
  function saveGroup() {
   setAttempt(true);
   if (!validGroup(form)) return;
-  const item = {...form, id:form.id || crypto.randomUUID(), name:form.name.trim()};
+  const callAvailability = callAvailabilityForSave(groupCallOptions(form.numberRecipients, directoryEmployees));
+  if (callAvailability === null) return;
+  const item = {...form, callAvailability, id:form.id || crypto.randomUUID(), name:form.name.trim()};
+  if (usesDialingPercentages(form)) item.shares = savedGroupShares(form);
   const next = form.id ? db.departments.map(row=>row.id===item.id?item:row) : [...db.departments,item];
   if (!commitDepartments(next, renamedRecord(item))) return;
   showList();
@@ -264,7 +279,9 @@ function App(){
     ?.scrollIntoView({block:'center', behavior:'smooth'});
    return;
   }
-  const item = {...form, id:form.id || String(Date.now()), name:form.name.trim()};
+  const callAvailability = callAvailabilityForSave(callOptions);
+  if (callAvailability === null) return;
+  const item = {...form, callAvailability, id:form.id || String(Date.now()), name:form.name.trim()};
   if (limitsConcurrency && callParticipants.length) item.max = concurrentCalls;
   if (byPercentage) item.shares = shares;
   const departments = form.id ? db.departments.map(department => department.id === item.id ? item : department)
@@ -280,7 +297,7 @@ function App(){
   return old && old.name !== next.name ? [{old, next}] : [];
  }
 
- function deleteDepartments(rows, replacementIds) {
+ function deleteDepartments(rows, replacementIds, bulk) {
   const ids = new Set(rows.map(row => row.id));
   const removing = db.departments.filter(row => ids.has(row.id));
   if (!removing.length) return false;
@@ -291,7 +308,11 @@ function App(){
    (row.kind ?? 'company') === (old.kind ?? 'company'))}));
   if (replacements.some(({next}) => !next) || !commitDepartments(remaining, replacements)) return false;
   const group = removing[0].kind === 'group';
-  setToast(removing.length === 1 ? group ? 'Группа удалена' : 'Отдел удалён' : group ? 'Группы удалены' : 'Отделы удалены');
+  const message = removing.length === 1 ? group ? 'Группа удалена' : 'Отдел удалён' : group ? 'Группы удалены' : 'Отделы удалены';
+  if (bulk) {
+   setToast('');
+   notifyBulkSuccess(message);
+  } else setToast(message);
   return true;
  }
 
@@ -301,7 +322,8 @@ function App(){
   const departments = db.departments.map(row => available.has(row.id) && (!row.kind || row.kind === 'company')
    ? {...row, manager} : row);
   if (!commitDepartments(departments)) return false;
-  setToast('Руководитель назначен');
+  setToast('');
+  notifyBulkSuccess('Руководитель назначен');
   return true;
  }
 
@@ -325,21 +347,17 @@ function App(){
   navigate('#edit/' + encodeURIComponent(department.id));
  }
  function modeText(){
+  const statisticsHint = dialingStatisticsHint(form, external);
+  if (statisticsHint) return statisticsHint;
   if (external) {
    switch (form.mode) {
     case 'По приоритету': return 'Звонок сначала поступает на первый номер в списке. Если по нему не ответят за указанное время, система позвонит на следующий. Чтобы изменить порядок, перетащите номера в списке.';
     case 'Одновременно всем': return 'Звонок поступает одновременно на доступные номера в пределах лимита одновременного дозвона.';
     case 'По очереди': return 'Каждый новый звонок поступает на следующий номер в списке. После последнего номера очередь снова начинается с первого. Чтобы изменить порядок, перетащите номера в списке.';
-    case 'Равномерно': return form.criterion==='Количество звонков'
-     ? 'Звонок поступает на номер с наименьшим числом звонков за выбранный период'
-     : 'Звонок поступает на номер с наименьшей суммарной длительностью звонков за выбранный период';
-    case 'По процентам': return form.criterion==='Количество звонков'
-     ? 'Звонки распределяются так, чтобы доля звонков на каждый номер соответствовала заданному проценту за выбранный период.'
-     : 'Звонки распределяются так, чтобы доля суммарной длительности звонков на каждый номер соответствовала заданному проценту за выбранный период.';
     default: return 'Звонок сначала поступает на первый номер в списке. Пока никто не ответил, через заданный интервал система звонит на следующий номер и продолжает дозвон на предыдущие. Чтобы изменить порядок, перетащите номера в списке.';
    }
   }
-  switch(form.mode){case 'По приоритету':return 'Звонок сначала поступает первому сотруднику. Если он не ответит за указанное время — следующему. Чтобы изменить порядок, перетащите сотрудников в списке.';case 'Одновременно всем':return 'Звонок поступает нескольким сотрудникам одновременно. Количество одновременных вызовов ограничено заданным максимумом.';case 'По очереди':return 'Каждый новый звонок поступает следующему сотруднику в списке. Когда список заканчивается, очередь снова начинается с первого. Чтобы изменить порядок, перетащите сотрудников в списке.';case 'Равномерно':return form.criterion==='Количество звонков'?'Звонок поступает сотруднику с наименьшим числом звонков за выбранный период':'Звонок поступает сотруднику с наименьшей суммарной длительностью звонков за выбранный период';case 'По процентам':return 'Звонки распределяются так, чтобы доля '+(form.criterion==='Количество звонков'?'звонков':'общей длительности звонков')+' каждого сотрудника за выбранный период соответствовала заданному проценту. Укажите проценты в таблице ниже.';default:return 'Звонок сначала поступает первому сотруднику в списке. Пока никто не ответил, через заданный интервал система начинает звонить следующему, продолжая дозвон предыдущим. Чтобы изменить порядок, перетащите сотрудников в списке.';}}
+  switch(form.mode){case 'По приоритету':return 'Звонок сначала поступает первому сотруднику. Если он не ответит за указанное время — следующему. Чтобы изменить порядок, перетащите сотрудников в списке.';case 'Одновременно всем':return 'Звонок поступает нескольким сотрудникам одновременно. Количество одновременных вызовов ограничено заданным максимумом.';case 'По очереди':return 'Каждый новый звонок поступает следующему сотруднику в списке. Когда список заканчивается, очередь снова начинается с первого. Чтобы изменить порядок, перетащите сотрудников в списке.';default:return 'Звонок сначала поступает первому сотруднику в списке. Пока никто не ответил, через заданный интервал система начинает звонить следующему, продолжая дозвон предыдущим. Чтобы изменить порядок, перетащите сотрудников в списке.';}}
  function table(rows, head=true, call=false) {
   const leading = routingEmployees.length>0&&ordered;
   const canReorder = leading&&call;
@@ -431,8 +449,11 @@ function App(){
  {storageError&&<Notice error>Не удалось сохранить данные в браузере. Проверьте доступность локального хранилища.</Notice>}
  <section className="card additional"><h2>Основные параметры</h2>{nameField}{managerField}{extensionField}</section>
  <section className="card"><h2>{external?'Список номеров':'Список сотрудников'}</h2>
- {routingEmployees.length>0&&<><div className="controls department-routing"><Choice width={200} label="Порядок дозвона" value={form.mode} onChange={v=>update('mode',v)} options={modes} required/><TextField id="departmentRingTime" label="Дозвон, сек" placeholder="Например, 15" inputMode="numeric" required width={132} value={form.time} onChange={e=>update('time',e.target.value.replace(/[^0-9]/g,''))} validation={attempt&&invalidTime?'error':undefined}/><DialingPreview mode={form.mode}/></div><Notice>{modeText()}</Notice>
- {stat&&<><div className="controls statistics"><Choice label="Учитывать" value={form.criterion} onChange={v=>update('criterion',v)} options={['Количество звонков','Длительность звонков']} width={340} required/><div className="statistics-period"><span>За период</span><TextField type="number" placeholder="—" min={1} max={999} width={64} value={form.period} onChange={e=>update('period',e.target.value)} validation={Number(form.period)<1?'error':undefined}/><Choice value={form.unit} onChange={v=>update('unit',v)} options={[{value:'ч',label:'Часы'},{value:'дн.',label:'Дни'},{value:'мес.',label:'Месяцы'}]} width={120} required/></div></div>{form.criterion==='Количество звонков'&&<div className="statistics-checkbox"><Checkbox label="Учитывать пропущенные звонки" checked={form.missed} onChange={()=>update('missed',!form.missed)}/></div>}</>}
+ {routingEmployees.length>0&&<><div className="controls department-routing"><Choice width={226} label="Порядок дозвона" value={form.mode} onChange={v=>update('mode',v)} options={modes} required/><TextField id="departmentRingTime" label="Дозвон, сек" placeholder="15" inputMode="numeric" width={106} value={form.time}
+  onChange={e=>update('time',e.target.value.replace(/[^0-9]/g,''))}
+  onBlur={e=>{if (Number(e.currentTarget.value)<1) update('time','1');}}
+  validation={attempt&&invalidTime?'error':undefined}/><DialingPreview mode={form.mode} percentage={byPercentage}/></div>
+ {stat ? <DialingStatistics form={form} update={update} numbers={external}/> : <Notice>{modeText()}</Notice>}
  {limitsConcurrency&&callParticipants.length>0&&(
   <div className="controls capacity">
    {fanMode&&<Choice label="Звонить следующему через" value={form.interval} onChange={v=>update('interval',v)}
@@ -468,7 +489,10 @@ function App(){
  {!external&&<div className="add-row"><Button theme="secondary" type="outline" prefix={ico('add_20')} onClick={()=>{setPicked([...form.members]);setQuery('');setSearchOpen(false);setSource(employeeSources[0]);setModal('employees');}}>Добавить сотрудника</Button></div>}
  {external&&!routingEmployees.length&&<p className="muted">Нет номеров</p>}
  {!external&&callParticipants.length>0&&<Notice blue>Дозвон на номера каждого сотрудника выполняется по его личным настройкам.<br/><button className="text-link" onClick={()=>setModal('numbers')}>Посмотреть номера и правила дозвона</button></Notice>}
- </section><footer><Button onClick={save}>Сохранить</Button><Button theme="secondary" type="outline" onClick={cancel}>Отменить</Button></footer></>}
+ </section>
+ <CallAvailability value={form.callAvailability} onChange={value=>update('callAvailability',value)}
+  options={callOptions} numbers={external} attempt={attempt}/>
+ <footer><Button onClick={save}>Сохранить</Button><Button theme="secondary" type="outline" onClick={cancel}>Отменить</Button></footer></>}
  </main>
  <Modal visible={modal==='employees'} title="Добавление сотрудника в отдел" width={800} onCancel={()=>setModal('')} onOk={()=>{setMembers(picked);setModal('');}} okText="Добавить" cancelText="Отменить"><div className="picker"><div className="picker-source"><div className="picker-toolbar">{searchOpen?<TextField placeholder="Поиск сотрудника" value={query} onChange={e=>setQuery(e.target.value)} width="100%"/>:<Choice value={source} onChange={setSource} options={employeeSources} width="100%" required/>}<button className="icon-button" aria-label={searchOpen?"Закрыть поиск":"Поиск сотрудника"} onClick={()=>{setSearchOpen(!searchOpen);setQuery('');}}>{searchOpen?ico('cancel_20'):ico('search_16')}</button></div><div className="picker-list">{searchOpen&&query.trim()&&pickerEmployees.length===0&&<Typography className="picker-no-results" variant="body" type="secondary" role="status">Ничего не найдено</Typography>}{pickerEmployees.map(e=><div className="picker-person" key={e.id}><Checkbox checked={picked.includes(e.id)} onChange={()=>setPicked(p=>p.includes(e.id)?p.filter(id=>id!==e.id):[...p,e.id])} label={<span className="picker-person-text"><span>{e.name}</span><EmployeePickerDetails employee={e}/></span>}/><button className="icon-button employee-edit" aria-label={"Редактировать сотрудника: "+e.name} onClick={()=>setToast('Окно с редактированием сотрудника')}>{ico('settings_20')}</button></div>)}</div>{source===employeeSources[0]&&<Button className="picker-create" theme="secondary" type="ghost" prefix={ico('add_20')} onClick={()=>setToast('Окно с добавлением нового сотрудника')}>Добавить нового сотрудника</Button>}</div><div className={`picker-selection${picked.length ? '' : ' is-empty'}`}>{!picked.length ? <p className="picker-empty">Выберите сотрудников в списке слева, чтобы добавить их в отдел</p> : <><div className="selection-heading">Выбранные сотрудники <span className="muted">Всего: {picked.length}</span></div>{picked.map((id,i)=><div className="selected-person" key={id} onDragOver={ev=>{if(pickedDrag.current)ev.preventDefault();}} onDrop={ev=>{ev.preventDefault();movePicked(pickedDrag.current,id);pickedDrag.current=null;}}><div className="selected-priority"><button className="icon-button drag" draggable aria-label={'Переместить: '+directoryEmployees.find(e=>e.id===id)?.name} title="Перетащите или используйте стрелки вверх и вниз" onDragStart={ev=>{pickedDrag.current=id;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',id);}} onDragEnd={()=>{pickedDrag.current=null;}} onKeyDown={ev=>{if(ev.key==='ArrowUp'&&i>0){ev.preventDefault();movePicked(id,picked[i-1]);}if(ev.key==='ArrowDown'&&i<picked.length-1){ev.preventDefault();movePicked(picked[i+1],id);}}}>{ico('drag-and-drop_20')}</button><span className="badge">{i+1}</span></div><EmployeeName employee={directoryEmployees.find(e=>e.id===id)}/><button className="icon-button" aria-label={"Убрать из выбранных: "+directoryEmployees.find(e=>e.id===id)?.name} onClick={()=>setPicked(p=>p.filter(x=>x!==id))}>{ico('cancel_16')}</button></div>)}</>}</div></div></Modal>
  <Modal visible={modal==='numbers'} title="Номера и порядок дозвона" width={1020} onCancel={()=>setModal('')} onOk={()=>setModal('')} okText="Закрыть" showCancelButton={false}>

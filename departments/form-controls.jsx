@@ -59,6 +59,11 @@ export function equalShares(employees) {
  ]));
 }
 
+export function recipientShares(recipients, shares) {
+ const stored = shares ?? {};
+ return recipients.every(({id})=>Object.hasOwn(stored,id)) ? stored : equalShares(recipients);
+}
+
 export function PercentCounter({name,value,onChange}) {
  return <NumberCounter label={'Процент: '+name} value={value} onChange={onChange} max={100} stepSize={5}/>;
 }

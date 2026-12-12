@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 import {Alert, Button, ConfigProvider, Icon, Modal, Table, TextField, Typography} from '@comagic/ui';
-import {DirectoryBulkBar, DirectoryRowActions, ListSelect, UsageLinks, directorySelectionColumn} from './department-list.jsx';
+import {DirectoryBulkBar, DirectoryRowActions, ListSelect, UsageLinks, directorySelectionColumn, notifyBulkSuccess} from './department-list.jsx';
 import {Choice, Hint, formatHint, ico} from './form-controls.jsx';
 import {pbxStorageKey} from './external-pbx-data.js';
 import {deleteOutgoingNumberLists, loadOutgoingNumberLists, outgoingListDirectory, outgoingListReferences, outgoingListsKey,
@@ -148,7 +148,8 @@ export default function OutgoingNumberLists() {
   const [references, setReferences] = useState(outgoingListReferences);
   const [selected, setSelected] = useState([]);
   const [editingIds, setEditingIds] = useState([]);
-  const [deletingIds, setDeletingIds] = useState([]);
+  const [deletion, setDeletion] = useState(null);
+  const deletingIds = deletion?.ids ?? [];
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
@@ -296,10 +297,14 @@ export default function OutgoingNumberLists() {
       }
       setLists(next);
       setReferences(outgoingListReferences());
-      setSelected(current => current.filter(id => !deletingIds.includes(id)));
-      setDeletingIds([]);
+      setSelected(current => deletion.bulk ? [] : current.filter(id => !deletingIds.includes(id)));
+      setDeletion(null);
       setError('');
-      setNotice(deletingIds.length === 1 ? t('Список удалён') : t('Списки удалены'));
+      const message = deletingIds.length === 1 ? t('Список удалён') : t('Списки удалены');
+      if (deletion.bulk) {
+        setNotice('');
+        notifyBulkSuccess(message);
+      } else setNotice(message);
     } catch {
       setError(t('Не удалось удалить списки'));
     }
@@ -318,7 +323,8 @@ export default function OutgoingNumberLists() {
     if (!commit(next)) return t('Не удалось сохранить изменения');
     setEditingIds([]);
     setSelected([]);
-    setNotice(t('Номера обновлены'));
+    setNotice('');
+    notifyBulkSuccess(t('Номера обновлены'));
     return '';
   }
 
@@ -356,7 +362,7 @@ export default function OutgoingNumberLists() {
   ].map(column => ({...column, sorter: true, sortOrder: sort.key === column.key && sort.order})),
     {key: 'actions', width: 72, fixed: 'right', onHeaderCell: () => ({'aria-label': t('Действия')}),
       render: (_, row) => <DirectoryRowActions name={row.name} onEdit={() => openForm(row)}
-        onDelete={() => {setError(''); setDeletingIds([row.id]);}} t={t}/>},
+        onDelete={() => {setError(''); setDeletion({ids: [row.id], bulk: false});}} t={t}/>},
   ];
   function downloadLists() {
     const keys = ['name', 'id', 'phones', ...(english ? ['employees', 'departments'] : []), 'usage'];
@@ -391,7 +397,7 @@ export default function OutgoingNumberLists() {
               <Button theme="secondary" type="outline" size="extrasmall"
                 onClick={() => {setError(''); setEditingIds(selectedRows.map(row => row.id));}}>{t('Изменить номера')}</Button>
               <Button theme="error" type="outline" size="extrasmall" prefix={<Icon component="Delete16"/>}
-                onClick={() => {setError(''); setDeletingIds(selectedRows.map(row => row.id));}}>{t('Удалить выбранные')}</Button>
+                onClick={() => {setError(''); setDeletion({ids: selectedRows.map(row => row.id), bulk: true});}}>{t('Удалить выбранные')}</Button>
             </DirectoryBulkBar>}
             <Table columns={columns} rowKey="id" isBgWhite isFixedRowHeight noData={t('Ничего не найдено')}
               data={pageRows} onSortChange={(column, order) => {setSort({key: column.key, order}); setPage(1);}}
@@ -408,7 +414,7 @@ export default function OutgoingNumberLists() {
       noShared={t('В выбранных списках нет общих номеров')} targets={lists.filter(row => editingIds.includes(row.id))} directory={directory}
       onCancel={() => {setEditingIds([]); setError('');}} onSave={saveEditedNumbers}/>}
     {!!deleting.length && <DeleteListsDialog english={english} t={t} deleting={deleting} lists={lists} references={references}
-      onCancel={() => {setDeletingIds([]); setError('');}} onConfirm={confirmDelete}/>}
+      onCancel={() => {setDeletion(null); setError('');}} onConfirm={confirmDelete}/>}
     {notice && !error && <div className="department-toast" role="status">{notice}</div>}
     {error && <div className="department-toast" role="alert">{error}</div>}
   </ConfigProvider>;

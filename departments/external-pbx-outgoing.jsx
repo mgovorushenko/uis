@@ -1,6 +1,6 @@
 import React, {useId, useState} from 'react';
 import {Button, Icon, List, Radio, RadioGroup, Select, TextField, Typography} from '@comagic/ui';
-import {Notice, formatHint} from './form-controls.jsx';
+import {Hint, Notice, formatHint} from './form-controls.jsx';
 import {outboundPhones} from './external-pbx-data.js';
 import {companyOutgoingPhones, outgoingRegions, uniquePhones, withoutExcludedPhones} from './outgoing-call-rules.js';
 import {DirectoryOptionCreate, DirectoryOptionSettings} from './department-list.jsx';
@@ -115,7 +115,7 @@ function RegionRows({rules, phones, listOptions, attempted, onEditList, onChange
   const validIds = new Set(listOptions.map(option => option.value));
 
   function targetField(values, onChange) {
-    if (byPhones) return <RuleSelect placeholder="Выберите номера" width="100%" multiple value={values}
+    if (byPhones) return <RuleSelect placeholder="Номера" width="100%" required multiple value={values}
       options={phones} onChange={onChange}
       error={attempted && !values.length ? 'Выберите хотя бы один номер' : undefined}/>;
     return <OutgoingListPicker placeholder="Выберите списки" width="100%" value={values.filter(id => validIds.has(id))}
@@ -123,7 +123,7 @@ function RegionRows({rules, phones, listOptions, attempted, onEditList, onChange
       error={attempted && !hasValidLists(values, validIds) ? 'Выберите хотя бы один список' : undefined}/>;
   }
   const selectedRegions = new Set(rows.flatMap(row => row.regions));
-  const hasMoreRegions = selectedRegions.size < outgoingRegions.length && rows.every(row => row.regions.length);
+  const hasMoreRegions = selectedRegions.size < outgoingRegions.length;
   const targetKey = byPhones ? 'phones' : 'listIds';
   const fallbackKey = byPhones ? 'otherRegionPhones' : 'otherRegionListIds';
   const setRows = regionRules => onChange({...rules, regionRules});
@@ -144,7 +144,7 @@ function RegionRows({rules, phones, listOptions, attempted, onEditList, onChange
     {rows.map((row, index) => <div className="pbx-region-rule" key={row.id}>
       {targetField(row[targetKey], value => changeRow(row.id, {[targetKey]: value}))}
       <Icon className="pbx-region-arrow" component="TransferToRight20" aria-hidden="true"/>
-      <RuleSelect placeholder="Выберите регионы" width="100%" value={row.regions} multiple
+      <RuleSelect placeholder="Регионы" width="100%" value={row.regions} required multiple
         options={outgoingRegions.map(region => ({value: region, label: region,
           disabled: !row.regions.includes(region) && selectedRegions.has(region)}))}
         error={attempted && !row.regions.length ? 'Выберите хотя бы один регион' : undefined}
@@ -158,14 +158,16 @@ function RegionRows({rules, phones, listOptions, attempted, onEditList, onChange
       {targetField(rules[fallbackKey], value => onChange({...rules, [fallbackKey]: value}))}
       <Icon className="pbx-region-arrow" component="TransferToRight20" aria-hidden="true"/>
       <TextField disabled value={rows.some(row => row.regions.length) ? 'Остальные регионы' : 'Все регионы'} width="100%"/>
-      <Button theme="secondary" type="outline" round disabled prefix={<Icon component="Cancel20" disabled/>}>
-        <span className="pbx-visually-hidden">Удалить правило по умолчанию</span>
-      </Button>
     </div>
-    <Button theme="secondary" type="outline" prefix={<Icon component="Add20"/>} disabled={!hasMoreRegions}
-      onClick={() => setRows([...rows, {id: crypto.randomUUID(), regions: [], phones: [], listIds: []}])}>
-      Добавить регион
-    </Button>
+    <Hint text="Все регионы уже выбраны в правилах" visible={hasMoreRegions ? false : undefined}>
+      <span tabIndex={hasMoreRegions ? undefined : 0}
+        aria-label={hasMoreRegions ? undefined : 'Все регионы уже выбраны в правилах'}>
+        <Button theme="secondary" type="outline" prefix={<Icon component="Add20"/>} disabled={!hasMoreRegions}
+          onClick={() => setRows([...rows, {id: crypto.randomUUID(), regions: [], phones: [], listIds: []}])}>
+          Добавить регион
+        </Button>
+      </span>
+    </Hint>
   </div>;
 }
 

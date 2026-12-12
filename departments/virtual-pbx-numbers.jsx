@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Button, DatePicker, Icon, List, Modal, Popup, Select, Table, Tag, TextField} from '@comagic/ui';
 import dayjs from 'dayjs';
 import {Choice, Hint, formatHint} from './form-controls.jsx';
-import {DirectoryBulkBar, DirectoryOptionCreate, DirectoryOptionSettings} from './department-list.jsx';
+import {DirectoryBulkBar, DirectoryOptionCreate, DirectoryOptionSettings, notifyBulkSuccess} from './department-list.jsx';
 import {SimpleScenarioForm} from './simple-call-scenario.jsx';
 import ScenarioTypeModal from './scenario-type-modal.jsx';
 import {csvExport, sheetsContent, xlsxExport} from './virtual-pbx-export.js';
@@ -235,7 +235,9 @@ export default function VirtualPbxNumbers() {
 
   function updateSelectedRows(change, message) {
     const ids = new Set(dialog.ids);
-    if (updateRows(rows => change(rows, ids), message)) setSelected(current => current.filter(id => !ids.has(id)));
+    if (!updateRows(rows => change(rows, ids), dialog.bulk ? undefined : message)) return;
+    setSelected(current => dialog.bulk ? [] : current.filter(id => !ids.has(id)));
+    if (dialog.bulk) notifyBulkSuccess(message);
   }
 
   function openEditor(type, row, open) {
@@ -256,7 +258,13 @@ export default function VirtualPbxNumbers() {
     try {
       if (kind === 'xlsx') await xlsxExport(rows);
       if (kind === 'csv') csvExport(rows);
-      if (kind === 'sheets') setDialog({type: 'sheets', text: sheetsContent(rows)});
+      if (kind === 'sheets') {
+        setDialog({type: 'sheets', text: sheetsContent(rows), bulk: Boolean(selected.length)});
+      } else if (selected.length) {
+        setSelected([]);
+        setNotice('');
+        notifyBulkSuccess('Номера выгружены');
+      }
     } catch {
       setNotice('Не удалось выгрузить номера');
     }
@@ -299,9 +307,9 @@ export default function VirtualPbxNumbers() {
   const disconnectNumber = dialog?.type === 'disconnect' && dialog.ids.length === 1
     ? numbers.find(row => row.id === dialog.ids[0]) : null;
 
-  function openNumberDialog(type, ids) {
+  function openNumberDialog(type, ids, bulk = false) {
     setEditor(null);
-    setDialog({type, ids});
+    setDialog({type, ids, bulk});
   }
 
   return <>
@@ -335,11 +343,11 @@ export default function VirtualPbxNumbers() {
       </div>
       <div className="virtual-numbers-table" role="region" aria-label={title}>
         {!!selected.length && <DirectoryBulkBar count={selected.length}>
-          <Button theme="secondary" type="outline" size="extrasmall" onClick={() => openNumberDialog('bulkScenario', selected)}>
+          <Button theme="secondary" type="outline" size="extrasmall" onClick={() => openNumberDialog('bulkScenario', selected, true)}>
             {changeScenarioLabel}
           </Button>
           <Button theme="error" type="outline" size="extrasmall" prefix={icon('Delete16')}
-            onClick={() => openNumberDialog('disconnect', selected)}>Отключить</Button>
+            onClick={() => openNumberDialog('disconnect', selected, true)}>Отключить</Button>
         </DirectoryBulkBar>}
         <Table data={pageRows} columns={columns} rowKey="id"
           isBgWhite isFixedRowHeight showSelectAll noData="Номера не найдены"
@@ -366,8 +374,19 @@ export default function VirtualPbxNumbers() {
         : 'После отключения по этим номерам нельзя будет принимать и совершать звонки. Вы точно хотите отключить их?')}</p>
     </Modal>}
     {dialog?.type === 'sheets' && <Modal visible title="Выгрузка в Google Таблицы" width={420} onCancel={() => setDialog(null)}
-      onOk={async () => {try {await navigator.clipboard.writeText(dialog.text); setNotice('Данные скопированы');}
-        catch {setNotice('Не удалось скопировать данные');}}}
+      onOk={async () => {
+        try {
+          await navigator.clipboard.writeText(dialog.text);
+          if (dialog.bulk) {
+            setDialog(null);
+            setSelected([]);
+            setNotice('');
+            notifyBulkSuccess('Данные скопированы');
+          } else setNotice('Данные скопированы');
+        } catch {
+          setNotice('Не удалось скопировать данные');
+        }
+      }}
       okText="Скопировать данные" cancelText="Закрыть" okButtonProps={{size: 'medium'}} cancelButtonProps={{size: 'medium'}}>
       <p className="department-delete-copy">Скопируйте данные и вставьте их в новую таблицу. <a className="virtual-cell-link" href="https://sheets.google.com/new"
         rel="noopener noreferrer" target="_blank">Открыть Google Таблицы</a></p>

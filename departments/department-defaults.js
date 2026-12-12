@@ -50,3 +50,28 @@ export function withDemoPbxGroups(data, storage = localStorage) {
   });
   return {...data, departments: [...data.departments, ...demoGroups], demoPbxGroupsAdded: true};
 }
+
+export function withCallPauseExamples(data) {
+  if (data.callPauseExamplesAdded) return data;
+  const employees = demoEmployees.flatMap(demo => data.employees.filter(employee =>
+    employee.id === demo.id && employee.number === demo.number && employee.licenses?.includes('ВАТС')
+  )).slice(0, 3);
+  if (!employees.length) return data;
+
+  const departments = [...data.departments];
+  const members = employees.map(employee => employee.id);
+  if (!departments.some(row => row.kind !== 'group' && row.kind !== 'external' &&
+    row.members?.some(id => members.includes(id)))) {
+    departments.push({id: 'demo-pause-department', name: 'Демо-отдел', members});
+  }
+  const groupId = 'demo-pause-group';
+  if (!departments.some(row => row.id === groupId)) {
+    departments.push({
+      id: groupId, name: 'Демо-группа', kind: 'group', members: [],
+      numberRecipients: employees.map(({id, number, name}) => ({
+        id: id + '-1-' + number, employeeId: id, owner: name, number, seconds: '30',
+      })),
+    });
+  }
+  return {...data, departments, callPauseExamplesAdded: true};
+}

@@ -1,0 +1,49 @@
+.call-availability {
+  display: grid;
+  gap: 16px;
+}
+
+.call-availability h2 {
+  margin: 0;
+}
+
+.availability-switch-row,
+.availability-switch-row label,
+.availability-duration {
+  display: flex;
+  align-items: center;
+}
+
+.availability-switch-row { gap: 4px; }
+.availability-switch-row label { gap: 12px; cursor: pointer; }
+.availability-switch-row label > :first-child { flex: none; }
+
+.availability-fields {
+  display: grid;
+  gap: 16px;
+}
+
+.availability-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 244px) 44px;
+  align-items: start;
+  gap: 8px;
+}
+
+.availability-arrow {
+  display: grid;
+  height: 44px;
+  place-items: center;
+}
+.availability-duration { gap: 8px; }
+.availability-duration > :first-child { max-width: 92px; }
+.availability-units { flex: none; }
+
+.availability-add { justify-self: start; }
+
+@media (max-width: 670px) {
+  .availability-rule { grid-template-columns: minmax(0, 1fr) 44px; }
+  .availability-arrow { display: none; }
+  .availability-rule > .availability-duration { grid-column: 1; grid-row: 2; }
+  .availability-rule > button { grid-column: 2; grid-row: 1; }
+}
